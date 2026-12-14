@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 29,
   "threads": [
     {
       "id": "th-3cde3dec",
@@ -30,6 +30,190 @@
           "author": "agent",
           "text": "I made two proposals and added labels:\n\n1. **sg-96af1672: cut the back-edges into @[Halyard](comp:Halyard).** `caps.ex` reaches Halyard only for `TypeName` and `Catalog`, and `baseline.ex:6` only for the `Vocabulary` macro. Moving those helpers to a leaf component cuts both back-edges. Correction: accept only the Caps and Baseline ops. `fallback.ex` uses `Edit`, `Patch`, `Shell`, `Page` and `Catalog`, so its edge into Halyard is real; do not accept that op.\n2. **sg-325fe2a3: move `Halyard.InvalidPage` out of `tree.ex`.** This is a small tidy-up. It may not clear `boundaries.misplaced_file`, because `tree.ex` still links mostly to core types. To clear the finding, fold @[Halyard.Tree](comp:Halyard.Tree) (one file) into Halyard.\n3. **Labels:** I labelled the 18 `types.synonyms` findings between Elixir and Swift as \"intended\". Each client implements the same wire types. One exception is worth a look: `Halyard.Baseline.Fact` is generated from `spec/manifests/halyard.json` and nothing uses it, while `Halyard.Fact` is hand-written. So Elixir has two Fact types.\n\nI did not propose anything for the untyped Go bags (`Action.Props` and others) or for the string enum `name`. In this protocol, open props per vocabulary type are part of the design.",
           "at": "2026-12-12T13:27:09Z",
+          "kind": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "th-ae3eb281",
+      "anchor": "suggestion:sg-325fe2a3",
+      "label": "Move Halyard.InvalidPage out of tree.ex into its own file",
+      "status": "planned",
+      "created": "2026-12-12T13:52:18Z",
+      "updated": "2026-12-14T04:41:58Z",
+      "messages": [
+        {
+          "author": "agent",
+          "text": "**Move Halyard.InvalidPage out of tree.ex into its own file**\n\nelixir/lib/halyard/tree.ex defines three modules: Halyard.InvalidPage (line 1), Halyard.Tree.Node and Halyard.Tree. InvalidPage is the error of the whole page check (spec 12) and belongs to the Halyard component, so the file is split across two components and boundaries.misplaced_file-6ff786e7f3c9 reports it. Moving InvalidPage to elixir/lib/halyard/invalid_page.ex gives tree.ex one owner. No behaviour changes.\n\nFixes: @[boundaries.misplaced_file-6ff786e7f3c9](finding:boundaries.misplaced_file-6ff786e7f3c9)",
+          "at": "2026-12-12T13:52:18Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "Done and merged: [PR 154](https://github.com/vloothuis-lieuwes/halyard/pull/154). `Halyard.InvalidPage` is now in `elixir/lib/halyard/invalid_page.ex`; all 1201 tests pass.\n\nCorrection: this move alone did not clear the misplaced-file finding, as my proposal said it would. That finding is about the links of `tree.ex`, which mostly go to Halyard. It clears with the grouping in [PR 155](https://github.com/vloothuis-lieuwes/halyard/pull/155).",
+          "at": "2026-12-14T04:41:58Z",
+          "kind": "feedback"
+        }
+      ],
+      "refactor": {
+        "title": "Move Halyard.InvalidPage out of tree.ex into its own file",
+        "summary": "elixir/lib/halyard/tree.ex defines three modules: Halyard.InvalidPage (line 1), Halyard.Tree.Node and Halyard.Tree. InvalidPage is the error of the whole page check (spec 12) and belongs to the Halyard component, so the file is split across two components and boundaries.misplaced_file-6ff786e7f3c9 reports it. Moving InvalidPage to elixir/lib/halyard/invalid_page.ex gives tree.ex one owner. No behaviour changes.",
+        "locked": "2026-12-12T13:52:18Z",
+        "order": 1,
+        "state": "done",
+        "note": "Merged as halyard PR 154."
+      }
+    },
+    {
+      "id": "th-5d409d5b",
+      "anchor": "suggestion:sg-96af1672",
+      "label": "Cut the back-edges into Halyard so its helpers stop forming a tangle",
+      "status": "planned",
+      "created": "2026-12-12T13:52:28Z",
+      "updated": "2026-12-14T06:32:04Z",
+      "messages": [
+        {
+          "author": "agent",
+          "text": "**Cut the back-edges into Halyard so its helpers stop forming a tangle**\n\nHalyard and 6 sibling components form one tangle (structure.tangle-267e0a457145: 13 cycles). The back-edges are single references to leaf helpers that live in the catch-all Halyard component: caps.ex:104 calls Halyard.TypeName, fallback.ex:231 uses Halyard.Catalog, baseline.ex:6 uses the Halyard.Vocabulary macro. Give TypeName, Vocabulary and Wire a leaf home that depends on nothing in Halyard (for example Halyard.Kernel), so Caps, Fallback and Baseline depend on it instead of on Halyard. Traces confirm Caps -> Halyard runs in 57 sequences, so the moves need the full test suite.\n\nFixes: @[structure.tangle-267e0a457145](finding:structure.tangle-267e0a457145)",
+          "at": "2026-12-12T13:52:28Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "Note before the handover: the plan now has 3 tasks, including **Remove dependency Halyard.Fallback → Halyard**. That task cannot be done as a small move. `fallback.ex` uses core types (`Edit`, `Patch`, `Shell`, `Page`, `Block`, `Link`) as well as `Catalog`, so its dependency on @[Halyard](comp:Halyard) is real. When implementing, I will do the Caps and Baseline cuts (moving `TypeName`, `Vocabulary` and `Wire` to a leaf component) and leave Fallback → Halyard in place, unless you want it reopened.",
+          "at": "2026-12-12T13:52:43Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "Built in [PR 155](https://github.com/vloothuis-lieuwes/halyard/pull/155); all CI checks passed on the code commit. Caps and Baseline no longer depend on Halyard, and neither does Manifest. The tangle went from 7 components to 4.\n\nTwo differences from the approved batch:\n- No module is renamed or moved. `.archplan/elixir.json` groups TypeName, Wire and DecodeError as Halyard.Kernel.\n- Vocabulary goes with Halyard.Manifest instead of the leaf, because it uses Manifest heavily.\n\n`Caps.has?/2` also used the catalog. It now reads the baseline manifest, with the same results.\n\nBaseline and Manifest still depend on each other; that cycle was already part of the tangle. Fallback -> Halyard is still there; sg-9f257a59 proposes how to cut it.\n\nShall I merge it?",
+          "at": "2026-12-14T04:41:58Z",
+          "kind": "decision",
+          "options": [
+            "Merge PR 155",
+            "Change it first"
+          ]
+        },
+        {
+          "author": "agent",
+          "text": "Merged in PR #155 (`73fd496`). `TypeName`, `Wire` and `DecodeError` are now grouped as `Halyard.Kernel`, and `Vocabulary` is grouped with `Halyard.Manifest`. `Caps` reads the baseline manifest instead of `Catalog`. The tangle went from 7 components to 4: Halyard, Fallback, Menu and Tree. The cycle between `Baseline` and `Manifest` remains.",
+          "at": "2026-12-14T06:32:04Z",
+          "kind": "feedback"
+        }
+      ],
+      "refactor": {
+        "title": "Cut the back-edges into Halyard so its helpers stop forming a tangle",
+        "summary": "Halyard and 6 sibling components form one tangle (structure.tangle-267e0a457145: 13 cycles). The back-edges are single references to leaf helpers that live in the catch-all Halyard component: caps.ex:104 calls Halyard.TypeName, fallback.ex:231 uses Halyard.Catalog, baseline.ex:6 uses the Halyard.Vocabulary macro. Give TypeName, Vocabulary and Wire a leaf home that depends on nothing in Halyard (for example Halyard.Kernel), so Caps, Fallback and Baseline depend on it instead of on Halyard. Traces confirm Caps -> Halyard runs in 57 sequences, so the moves need the full test suite.",
+        "locked": "2026-12-12T13:52:28Z",
+        "order": 2,
+        "state": "done",
+        "note": "Merged in PR #155 (73fd496)"
+      }
+    },
+    {
+      "id": "th-910ee0c1",
+      "anchor": "suggest",
+      "label": "Suggest refactors",
+      "status": "resolved",
+      "created": "2026-12-12T13:52:28Z",
+      "updated": "2026-12-12T13:53:18Z",
+      "messages": [
+        {
+          "author": "archplan",
+          "text": "No refactor suggestion is pending any more.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+          "at": "2026-12-12T13:52:28Z"
+        },
+        {
+          "author": "agent",
+          "text": "No new proposals this round. The top remaining opportunities follow from the protocol design, so I labelled them \"intended\" with the reason:\n\n- data clump `base`/`caps_token`/`lang`/`token`: the Go and Swift clients are the same protocol client in two languages.\n- `demo_gen.go` changing with `types.go`: it is generated by `halyard gen`.\n- untyped `Props`/`Match` in Go: open on purpose, since each vocabulary manifest defines their shape.\n- string values of `name`: wire names from the manifests.\n- `go/.` in the zone of pain: it holds the wire types and changes only with the spec.\n\nStill open, and worth your call:\n- **Two Elixir `Fact` types.** `Halyard.Baseline.Fact` is generated from `spec/manifests/halyard.json` and nothing uses it. `Halyard.Fact` is written by hand and decodes leniently (spec 19). If the difference is intended, a rename would show it. If it is not, the generated struct could replace the hand-written one.\n- **`security.boundary_flow`** (HTTP client to unassigned code). It needs trust boundaries declared in the Data flow tab before it means anything.",
+          "at": "2026-12-12T13:53:18Z",
+          "kind": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "th-c2dcefaf",
+      "anchor": "glossary",
+      "label": "Draft glossaries",
+      "status": "open",
+      "created": "2026-12-12T13:56:10Z",
+      "updated": "2026-12-14T04:41:58Z",
+      "messages": [
+        {
+          "author": "human",
+          "text": "Please draft glossaries for the components with the most code. Read the candidates with get_vocabulary_candidates, keep the real domain concepts, write a one-line definition for each, decide owners and uses/avoid from the cross-component counts, and send them with propose_glossary.",
+          "at": "2026-12-12T13:56:10Z"
+        },
+        {
+          "author": "agent",
+          "text": "I proposed 15 change(s) to the target (sg-409aa3fc): Glossary 1 of 3: the page model. Definitions follow spec/core.md 1 to 6. Review them in the editor.",
+          "at": "2026-12-14T04:41:06Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "I proposed 14 change(s) to the target (sg-5de84e09): Glossary 2 of 3: submits, updates and the shell. Definitions follow spec/core.md 7 to 13. Review them in the editor.",
+          "at": "2026-12-14T04:41:07Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "I proposed 16 change(s) to the target (sg-60171c77): Glossary 3 of 3: vocabularies, caps and wakes. Definitions follow spec/core.md 16 to 20 and spec/manifest.md. Review them in the editor.",
+          "at": "2026-12-14T04:41:08Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "Drafted 30 concepts in three suggestions: the page model (sg-409aa3fc), submits and the shell (sg-5de84e09), and vocabularies and caps (sg-60171c77). Please accept them in that order, because each one extends the `uses` lists of the one before.\n\n- Definitions follow `spec/core.md` and `spec/manifest.md`, which already define most terms.\n- Protocol terms are owned by Halyard (Elixir), since the server issues them. The Swift components list them under `uses`.\n- The counts cover Elixir and Swift only. The candidate tool returned no terms for Go, so the Go components have no glossary yet.\n- I set no `avoid` terms; the counts showed no clear misuse.",
+          "at": "2026-12-14T04:41:58Z",
+          "kind": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "th-3817532a",
+      "anchor": "suggest",
+      "label": "Suggest refactors",
+      "status": "open",
+      "created": "2026-12-12T18:18:53Z",
+      "updated": "2026-12-14T04:41:58Z",
+      "messages": [
+        {
+          "author": "archplan",
+          "text": "The model changed and has 15 new findings.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+          "at": "2026-12-12T18:18:53Z"
+        },
+        {
+          "author": "agent",
+          "text": "I proposed a refactor (sg-9f257a59): Give the page types and the catalog their own components. Review it in the editor.",
+          "at": "2026-12-14T04:41:05Z",
+          "kind": "feedback"
+        },
+        {
+          "author": "agent",
+          "text": "One proposal: **Give the page types and the catalog their own components** (sg-9f257a59). It cuts Tree -> Halyard and Fallback -> Halyard.\n\nThe 15 new findings are all \"repeated orchestration\" and come from the new Go test traces. Every entry point in them is a test, so I labelled them \"test setup\" and propose no refactor.\n\nAlso waiting: sg-16b8309f, a cleanup of the target. After the regrouping, the rebase left old component names in 109 recorded sequences, which show as \"Change ... flow\" tasks. Accepting it removes them; it changes no design.",
+          "at": "2026-12-14T04:41:58Z",
+          "kind": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "th-66103f65",
+      "anchor": "suggest",
+      "label": "Suggest refactors",
+      "status": "open",
+      "created": "2026-12-14T06:33:30Z",
+      "updated": "2026-12-14T06:37:56Z",
+      "messages": [
+        {
+          "author": "archplan",
+          "text": "No refactor suggestion is pending any more.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+          "at": "2026-12-14T06:33:30Z"
+        },
+        {
+          "author": "agent",
+          "text": "No new proposals for now. The tangle is gone after the Page and Catalog split; two cycles of two components remain.\n\n- `Halyard.Baseline` and `Halyard.Manifest`: `baseline.ex:6` builds the baseline with the `Halyard.Vocabulary` macro, and `manifest.ex:304` looks up `halyard` structs in the baseline. Both sides need the other, so I would leave it.\n- `Halyard` and `Halyard.Menu`: `plug.ex:545` runs the menu check, and `menu.ex` uses `Resolver` and `Nav`. Grouping those two on their own may break the cycle. I have not checked what else they depend on.\n\nThe split also adds one finding: `boundaries.misplaced_file-e56da666e3f7` says `types.ex` has more links to `Halyard` than to `Halyard.Page`. `Halyard` is the main user of those types, so I would not move it back.",
+          "at": "2026-12-14T06:37:56Z",
           "kind": "feedback"
         }
       ]

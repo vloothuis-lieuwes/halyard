@@ -3,19 +3,1189 @@
   "intent": "",
   "base": {
     "repo": "vloothuis-lieuwes/halyard",
-    "commit": "3c8c6e6"
+    "commit": "73fd496"
   },
   "target": ".archplan/target.archmodel.json",
   "warnings": [],
-  "planned_refactors": [],
+  "planned_refactors": [
+    {
+      "thread": "th-ae3eb281",
+      "anchor": "suggestion:sg-325fe2a3",
+      "title": "Move Halyard.InvalidPage out of tree.ex into its own file",
+      "summary": "elixir/lib/halyard/tree.ex defines three modules: Halyard.InvalidPage (line 1), Halyard.Tree.Node and Halyard.Tree. InvalidPage is the error of the whole page check (spec 12) and belongs to the Halyard component, so the file is split across two components and boundaries.misplaced_file-6ff786e7f3c9 reports it. Moving InvalidPage to elixir/lib/halyard/invalid_page.ex gives tree.ex one owner. No behaviour changes.",
+      "state": "done"
+    },
+    {
+      "thread": "th-5d409d5b",
+      "anchor": "suggestion:sg-96af1672",
+      "title": "Cut the back-edges into Halyard so its helpers stop forming a tangle",
+      "summary": "Halyard and 6 sibling components form one tangle (structure.tangle-267e0a457145: 13 cycles). The back-edges are single references to leaf helpers that live in the catch-all Halyard component: caps.ex:104 calls Halyard.TypeName, fallback.ex:231 uses Halyard.Catalog, baseline.ex:6 uses the Halyard.Vocabulary macro. Give TypeName, Vocabulary and Wire a leaf home that depends on nothing in Halyard (for example Halyard.Kernel), so Caps, Fallback and Baseline depend on it instead of on Halyard. Traces confirm Caps -> Halyard runs in 57 sequences, so the moves need the full test suite.",
+      "state": "done"
+    }
+  ],
   "open_questions": [
     {
-      "thread": "th-3cde3dec",
+      "thread": "th-c2dcefaf",
+      "anchor": "glossary",
+      "target": "glossary",
+      "text": "Please draft glossaries for the components with the most code. Read the candidates with get_vocabulary_candidates, keep the real domain concepts, write a one-line definition for each, decide owners and uses/avoid from the cross-component counts, and send them with propose_glossary. (latest, agent: Drafted 30 concepts in three suggestions: the page model (sg-409aa3fc), submits and the shell (sg-5de84e09), and vocabularies and caps (sg-60171c77). Please accept them in that order, because each one extends the `uses` lists of the one before.\n\n- Definitions follow `spec/core.md` and `spec/manifest.md`, which already define most terms.\n- Protocol terms are owned by Halyard (Elixir), since the server issues them. The Swift components list them under `uses`.\n- The counts cover Elixir and Swift only. The candidate tool returned no terms for Go, so the Go components have no glossary yet.\n- I set no `avoid` terms; the counts showed no clear misuse.)",
+      "blocks": null
+    },
+    {
+      "thread": "th-3817532a",
       "anchor": "suggest",
       "target": "suggest",
-      "text": "Auto mode is on.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+      "text": "The model changed and has 15 new findings.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list. (latest, agent: One proposal: **Give the page types and the catalog their own components** (sg-9f257a59). It cuts Tree -> Halyard and Fallback -> Halyard.\n\nThe 15 new findings are all \"repeated orchestration\" and come from the new Go test traces. Every entry point in them is a test, so I labelled them \"test setup\" and propose no refactor.\n\nAlso waiting: sg-16b8309f, a cleanup of the target. After the regrouping, the rebase left old component names in 109 recorded sequences, which show as \"Change ... flow\" tasks. Accepting it removes them; it changes no design.)",
+      "blocks": null
+    },
+    {
+      "thread": "th-66103f65",
+      "anchor": "suggest",
+      "target": "suggest",
+      "text": "No refactor suggestion is pending any more.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
       "blocks": null
     }
   ],
-  "tasks": []
+  "tasks": [
+    {
+      "id": "T1",
+      "key": "glossary:Halyard",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Action owned by Halyard. Concept Block owned by Halyard. Concept Catalog owned by Halyard. Concept Class owned by Halyard. Concept Decoration owned by Halyard. Concept Fact owned by Halyard. Concept Frame owned by Halyard. Concept Lens owned by Halyard. Concept Link owned by Halyard. Concept Mark owned by Halyard. Concept Markup owned by Halyard. Concept Outcome owned by Halyard. Concept Outline owned by Halyard. Concept Page owned by Halyard. Concept Position owned by Halyard. Concept Problem owned by Halyard. Concept Region owned by Halyard. Concept Scope owned by Halyard. Concept Shell owned by Halyard. Concept Submit owned by Halyard. Halyard uses: + Baseline, + Caps, + Fallback, + Hub, + Manifest, + Type name, + Vocabulary.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Action: []\n  Block: []\n  Catalog: []\n  Class: []\n  Decoration: [decor]\n  Fact: []\n  Frame: []\n  Lens: []\n  Link: []\n  Mark: []\n  Markup: []\n  Outcome: []\n  Outline: []\n  Page: []\n  Position: []\n  Problem: []\n  Region: []\n  Scope: []\n  Shell: []\n  Submit: []\nuses: [Baseline, Caps, Fallback, Hub, Manifest, Type name, Vocabulary]\navoid: []\n---\n\n**Action**: Something the user may do. Every action has a scope (core 6.1).\n\n**Block**: One item on a page, such as a card or a row. Blocks are flat: no block holds another block (core 3).\n\n**Catalog**: The set of manifests a server or client uses, the baseline first (manifest.md 3).\n\n**Class**: A named set of capabilities that many blocks share, so they are sent once per page (core 6.3).\n\n**Decoration**: A presentation effect on a block or markup, such as a card surface. A client may always ignore one (core 20).\n\n**Fact**: A label and a value about the page as a whole, such as its status or owner, shown in the page header (core 2.2).\n\n**Frame**: A message that brings a page up to date (core 9).\n\n**Lens**: How a vocabulary draws a whole page, such as a board.\n\n**Link**: A typed edge between two blocks (core 5).\n\n**Mark**: A passage of a block's text that the server points out, such as text a comment is about (core 3.1).\n\n**Markup**: A stand-off annotation over a range of blocks, such as a lane or a section. Markup nests and forms the page's structure (core 4).\n\n**Outcome**: The server's answer to a submit: stored or refused, with the problems that stopped it (core 7.2).\n\n**Outline**: The rendering every client can produce from the core and the baseline alone (core 13).\n\n**Page**: One screen's content, as one JSON document (core 2).\n\n**Position**: An opaque string that identifies a page state.\n\n**Problem**: Why a submit was refused: a machine code, a path into the subject and text for people (core 8).\n\n**Region**: A place beside the current screen where the client shows live pages (core 10.2).\n\n**Scope**: Where an action applies: the page, markup, a block, a field of a block, a mark or a gesture (core 6.2).\n\n**Shell**: What a client loads first: the app's title, home, menu and regions (core 10).\n\n**Submit**: The message a client sends to run an action, with the page position the user saw (core 7).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T2",
+      "key": "glossary:Halyard.Baseline",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Baseline owned by Halyard.Baseline. Halyard.Baseline uses: + Manifest, + Vocabulary.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Baseline: []\nuses: [Manifest, Vocabulary]\navoid: []\n---\n\n**Baseline**: The vocabulary halyard, which every client renders (core 17).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T3",
+      "key": "glossary:Halyard.Caps",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Caps owned by Halyard.Caps. Halyard.Caps uses: + Baseline, + Manifest, + Type name.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Caps: []\nuses: [Baseline, Manifest, Type name]\navoid: []\n---\n\n**Caps**: The type names a client renders, sent as a list or as a token for it (core 18.2).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T4",
+      "key": "glossary:Halyard.Fallback",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Fallback owned by Halyard.Fallback. Halyard.Fallback uses: + Action, + Block, + Caps, + Catalog, + Frame, + Link, + Manifest, + Markup, + Page, + Scope, + Shell, + Type name.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Fallback: []\nuses: [Action, Block, Caps, Catalog, Frame, Link, Manifest, Markup, Page, Scope, Shell, Type name]\navoid: []\n---\n\n**Fallback**: The rule by which a server turns an item into an older or a baseline type that the client renders (manifest.md 6).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T5",
+      "key": "glossary:Halyard.Hub",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Hub owned by Halyard.Hub.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Hub: []\nuses: []\navoid: []\n---\n\n**Hub**: What wakes the streams of a topic when something changed.\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T6",
+      "key": "glossary:Halyard.Manifest",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Manifest owned by Halyard.Manifest. Concept Member owned by Halyard.Manifest. Concept Vocabulary owned by Halyard.Manifest. Halyard.Manifest uses: + Baseline, + Fallback, + Type name.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Manifest: []\n  Member: []\n  Vocabulary: []\nuses: [Baseline, Fallback, Type name]\navoid: []\n---\n\n**Manifest**: The JSON document that describes one vocabulary (manifest.md 2).\n\n**Member**: One named, typed prop of a type, or one field of a struct, in a manifest (manifest.md 2.4).\n\n**Vocabulary**: A named set of block types, markup kinds, link kinds and lenses, with the props each one takes.\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T7",
+      "key": "glossary:Halyard.Menu",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Menu owned by Halyard.Menu. Halyard.Menu uses: + Action, + Block, + Page, + Region, + Scope, + Shell.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Menu: [menu page]\nuses: [Action, Block, Page, Region, Scope, Shell]\navoid: []\n---\n\n**Menu**: The page that lists where the user can go, grouped in sections (core 10.6).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T8",
+      "key": "glossary:swift/Sources/HalyardUI",
+      "title": "Update swift/Sources/HalyardUI/GLOSSARY.md",
+      "why": "Concept Navigator owned by HalyardUI. HalyardUI uses: + Action, + Block, + Class, + Fact, + Frame, + Lens, + Link, + Mark, + Markup, + Menu, + Outcome, + Page, + Problem, + Region, + Scope, + Shell, + Submit.",
+      "depends_on": [],
+      "files": [
+        "swift/Sources/HalyardUI/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `swift/Sources/HalyardUI/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Navigator: []\nuses: [Action, Block, Class, Fact, Frame, Lens, Link, Mark, Markup, Menu, Outcome, Page, Problem, Region, Scope, Shell, Submit]\navoid: []\n---\n\n**Navigator**: The screen stack and the regions of one window (core 10.1 and 10.2).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`swift/Sources/HalyardUI/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T9",
+      "key": "glossary:Halyard.Kernel",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Concept Type name owned by Halyard.Kernel.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns:\n  Type name: []\nuses: []\navoid: []\n---\n\n**Type name**: The name and major version of a block type, markup kind, link kind, lens or decoration, such as halyard-ui.card@2 (core 2.1).\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T10",
+      "key": "glossary:Halyard.Tree",
+      "title": "Update elixir/lib/halyard/GLOSSARY.md",
+      "why": "Halyard.Tree uses: + Block, + Mark, + Markup, + Page.",
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `elixir/lib/halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns: {}\nuses: [Block, Mark, Markup, Page]\navoid: []\n---\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`elixir/lib/halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T11",
+      "key": "glossary:swift/Sources/Halyard",
+      "title": "Update swift/Sources/Halyard/GLOSSARY.md",
+      "why": "Halyard uses: + Action, + Block, + Caps, + Catalog, + Class, + Decoration, + Fact, + Fallback, + Frame, + Lens, + Link, + Manifest, + Mark, + Markup, + Menu, + Outcome, + Outline, + Page, + Position, + Problem, + Region, + Scope, + Shell, + Submit, + Type name.",
+      "depends_on": [],
+      "files": [
+        "swift/Sources/Halyard/GLOSSARY.md (new)"
+      ],
+      "steps": [
+        {
+          "text": "Write `swift/Sources/Halyard/GLOSSARY.md` with this content:",
+          "code": "---\nowns: {}\nuses: [Action, Block, Caps, Catalog, Class, Decoration, Fact, Fallback, Frame, Lens, Link, Manifest, Mark, Markup, Menu, Outcome, Outline, Page, Position, Problem, Region, Scope, Shell, Submit, Type name]\navoid: []\n---\n",
+          "lang": "markdown"
+        },
+        "Keep the definitions short; they are what reviewers and agents read when naming things in this component."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "`swift/Sources/Halyard/GLOSSARY.md` matches the content above.",
+        "Re-extraction reports the same owns, uses and avoid lists."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T12",
+      "key": "type:Halyard.Action",
+      "title": "Refactor Halyard.Page.Halyard.Action → Halyard.Page.Action",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:142"
+      ],
+      "steps": [
+        "Rename `Halyard.Action` to `Action` with `gopls rename`; references in `Halyard.Menu.Entry`, `Halyard.Page.Page`, `Halyard.Resolver`."
+      ],
+      "blast_radius": [
+        "Halyard.Menu.Entry",
+        "Halyard.Page.Page",
+        "Halyard.Resolver"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Action` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T13",
+      "key": "type:Halyard.Block",
+      "title": "Refactor Halyard.Page.Halyard.Block → Halyard.Page.Block",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:9"
+      ],
+      "steps": [
+        "Rename `Halyard.Block` to `Block` with `gopls rename`; references in `Halyard.Page.Halyard.Edit`, `Halyard.Page.Halyard.Op`, `Halyard.Page.Page`, `Halyard.Page.Halyard.Patch`, `Halyard.Resolver`, `Halyard.Tree.Node`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Edit",
+        "Halyard.Page.Halyard.Op",
+        "Halyard.Page.Page",
+        "Halyard.Page.Halyard.Patch",
+        "Halyard.Resolver",
+        "Halyard.Tree.Node"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Block` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T14",
+      "key": "type:Halyard.Choice",
+      "title": "Refactor Halyard.Page.Halyard.Choice → Halyard.Page.Choice",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:251"
+      ],
+      "steps": [
+        "Rename `Halyard.Choice` to `Choice` with `gopls rename`; references in `Halyard.Page.Halyard.Outcome`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Outcome"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Choice` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T15",
+      "key": "type:Halyard.Class",
+      "title": "Refactor Halyard.Page.Halyard.Class → Halyard.Page.Class",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:214"
+      ],
+      "steps": [
+        "Rename `Halyard.Class` to `Class` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Class` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T16",
+      "key": "type:Halyard.Decoration",
+      "title": "Refactor Halyard.Page.Halyard.Decoration → Halyard.Page.Decoration",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:1"
+      ],
+      "steps": [
+        "Rename `Halyard.Decoration` to `Decoration` with `gopls rename`; references in `Halyard.Page.Halyard.Block`, `Halyard.Page.Halyard.Markup`, `Halyard.Page.Page`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Block",
+        "Halyard.Page.Halyard.Markup",
+        "Halyard.Page.Page"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Decoration` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T17",
+      "key": "type:Halyard.Edit",
+      "title": "Refactor Halyard.Page.Halyard.Edit → Halyard.Page.Edit",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:376"
+      ],
+      "steps": [
+        "Rename `Halyard.Edit` to `Edit` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Edit` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T18",
+      "key": "type:Halyard.Fact",
+      "title": "Refactor Halyard.Page.Halyard.Fact → Halyard.Page.Fact",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/facts.ex:1"
+      ],
+      "steps": [
+        "Rename `Halyard.Fact` to `Fact` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Fact` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T19",
+      "key": "type:Halyard.FactsBudgetError",
+      "title": "Refactor Halyard.Page.Halyard.FactsBudgetError → Halyard.Page.FactsBudgetError",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/facts.ex:58"
+      ],
+      "steps": [
+        "Rename `Halyard.FactsBudgetError` to `FactsBudgetError` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.FactsBudgetError` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T20",
+      "key": "type:Halyard.Frame",
+      "title": "Refactor Halyard.Page.Halyard.Frame → Halyard.Page.Frame",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:394"
+      ],
+      "steps": [
+        "Rename `Halyard.Frame` to `Frame` with `gopls rename`; references in `Halyard.Page.Halyard.Outcome`, `Halyard.SSE`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Outcome",
+        "Halyard.SSE"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Frame` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T21",
+      "key": "type:Halyard.InvalidPage",
+      "title": "Refactor Halyard.Page.Halyard.InvalidPage → Halyard.Page.InvalidPage",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/invalid_page.ex:1"
+      ],
+      "steps": [
+        "Rename `Halyard.InvalidPage` to `InvalidPage` with `gopls rename`; references in `Halyard.Resolver`."
+      ],
+      "blast_radius": [
+        "Halyard.Resolver"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.InvalidPage` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T22",
+      "key": "type:Halyard.Link",
+      "title": "Refactor Halyard.Page.Halyard.Link → Halyard.Page.Link",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:88"
+      ],
+      "steps": [
+        "Rename `Halyard.Link` to `Link` with `gopls rename`; references in `Halyard.Page.Page`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Page"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Link` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T23",
+      "key": "type:Halyard.Markup",
+      "title": "Refactor Halyard.Page.Halyard.Markup → Halyard.Page.Markup",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:47"
+      ],
+      "steps": [
+        "Rename `Halyard.Markup` to `Markup` with `gopls rename`; references in `Halyard.Page.Halyard.Edit`, `Halyard.Page.Halyard.Op`, `Halyard.Page.Page`, `Halyard.Page.Halyard.Patch`, `Halyard.Resolver`, `Halyard.Tree.Node`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Edit",
+        "Halyard.Page.Halyard.Op",
+        "Halyard.Page.Page",
+        "Halyard.Page.Halyard.Patch",
+        "Halyard.Resolver",
+        "Halyard.Tree.Node"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Markup` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T24",
+      "key": "type:Halyard.Op",
+      "title": "Refactor Halyard.Page.Halyard.Op → Halyard.Page.Op",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:354"
+      ],
+      "steps": [
+        "Rename `Halyard.Op` to `Op` with `gopls rename`; references in `Halyard.Page.Halyard.Edit`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Edit"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Op` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T25",
+      "key": "type:Halyard.Outcome",
+      "title": "Refactor Halyard.Page.Halyard.Outcome → Halyard.Page.Outcome",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:458"
+      ],
+      "steps": [
+        "Rename `Halyard.Outcome` to `Outcome` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Outcome` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T26",
+      "key": "type:Halyard.Patch",
+      "title": "Refactor Halyard.Page.Halyard.Patch → Halyard.Page.Patch",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:338"
+      ],
+      "steps": [
+        "Rename `Halyard.Patch` to `Patch` with `gopls rename`; references in `Halyard.Page.Halyard.Frame`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Frame"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Patch` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T27",
+      "key": "type:Halyard.Problem",
+      "title": "Refactor Halyard.Page.Halyard.Problem → Halyard.Page.Problem",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:233"
+      ],
+      "steps": [
+        "Rename `Halyard.Problem` to `Problem` with `gopls rename`; references in `Halyard.Page.Halyard.Frame`, `Halyard.Page.Halyard.Outcome`, `Halyard.Page.Page`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Frame",
+        "Halyard.Page.Halyard.Outcome",
+        "Halyard.Page.Page"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Problem` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T28",
+      "key": "type:Halyard.Region",
+      "title": "Refactor Halyard.Page.Halyard.Region → Halyard.Page.Region",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:265"
+      ],
+      "steps": [
+        "Rename `Halyard.Region` to `Region` with `gopls rename`; references in `Halyard.Page.Page`, `Halyard.Page.Halyard.Shell`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Page",
+        "Halyard.Page.Halyard.Shell"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Region` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T29",
+      "key": "type:Halyard.Scope",
+      "title": "Refactor Halyard.Page.Halyard.Scope → Halyard.Page.Scope",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:121"
+      ],
+      "steps": [
+        "Rename `Halyard.Scope` to `Scope` with `gopls rename`; references in `Halyard.Page.Halyard.Action`."
+      ],
+      "blast_radius": [
+        "Halyard.Page.Halyard.Action"
+      ],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Scope` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T30",
+      "key": "type:Halyard.Shell",
+      "title": "Refactor Halyard.Page.Halyard.Shell → Halyard.Page.Shell",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:532"
+      ],
+      "steps": [
+        "Rename `Halyard.Shell` to `Shell` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Shell` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T31",
+      "key": "type:Halyard.Submit",
+      "title": "Refactor Halyard.Page.Halyard.Submit → Halyard.Page.Submit",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:422"
+      ],
+      "steps": [
+        "Rename `Halyard.Submit` to `Submit` with `gopls rename`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "No references to `Halyard.Page.Halyard.Submit` remain.",
+        "`cd elixir && mix test` passes."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T32",
+      "key": "seq:vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings",
+      "title": "Change vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings flow",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/manifest.ex:117",
+        "elixir/lib/halyard/types.ex:283"
+      ],
+      "steps": [
+        "Add call `test → Halyard.Halyard.Page.from_map/1` first.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Page.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Block.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Block.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Link.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Link.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Action.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Scope.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Problem.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Problem.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.read/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Fact.read/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.build/1`.",
+        "Add call `Halyard → Halyard.Baseline.Halyard.Baseline.manifest/0` after `Halyard.Marks.ids/1`.",
+        "Add call `Halyard → Manifest.Halyard.Manifest.struct_owner/2` after `Halyard.Baseline.manifest/0`.",
+        "Add call `Halyard → Manifest.Halyard.Manifest.Decoder.decode_struct/3` after `Halyard.Manifest.struct_owner/2`.",
+        "Add call `Manifest → Halyard.JSON.Encoder.Halyard.Fact.encode/2` after `Halyard.Manifest.Decoder.decode_struct/3`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode_json/3` after `JSON.Encoder.Halyard.Fact.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.TypeName.parse/1` after `Halyard.TypeName.same?/2`.",
+        "Remove call `test → Page.Halyard.Page.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Block.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Link.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Problem.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.read/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`.",
+        "Remove call `Halyard → Page.Halyard.Facts.facts/1`.",
+        "Remove call `Page → Halyard.Baseline.Halyard.Baseline.manifest/0`.",
+        "Remove call `Page → Manifest.Halyard.Manifest.struct_owner/2`.",
+        "Remove call `Page → Manifest.Halyard.Manifest.Decoder.decode_struct/3`.",
+        "Remove call `Manifest → Page.JSON.Encoder.Halyard.Fact.encode/2`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode_json/3`.",
+        "Remove call `Page → Halyard.Halyard.Notice.clean_text/2`.",
+        "Remove call `Page → Manifest.Halyard.Manifest.Decoder.decode_struct/3`.",
+        "Remove call `Manifest → Page.JSON.Encoder.Halyard.Fact.encode/2`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode_json/3`.",
+        "Remove call `Page → Halyard.Halyard.Notice.clean_text/2`.",
+        "Remove call `Manifest → Halyard.Kernel.Halyard.Wire.escape/1`.",
+        "Remove call `Halyard → Page.Halyard.Link.name/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.TypeName.parse/1`.",
+        "Reorder calls in `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` to: 1. Halyard.Halyard.Page.from_map/1, 2. Halyard.Kernel.Halyard.Wire.decode/4, 3. Halyard.Halyard.Block.from_map/1, 4. Halyard.Kernel.Halyard.Wire.decode/4, 5. Halyard.Halyard.Link.from_map/1, 6. Halyard.Kernel.Halyard.Wire.decode/4, 7. Halyard.Halyard.Action.from_map/1, 8. Halyard.Kernel.Halyard.Wire.decode/4, 9. Halyard.Halyard.Scope.from_map/1, 10. Halyard.Kernel.Halyard.Wire.decode/4, 11. Halyard.Halyard.Problem.from_map/1, 12. Halyard.Kernel.Halyard.Wire.decode/4, 13. Halyard.Halyard.Fact.read/1, 14. Halyard.Kernel.Halyard.Wire.decode/4, 15. Halyard.Halyard.Outline.render/1, 16. Halyard.Tree.Halyard.Tree.build/1, 17. Halyard.Halyard.Marks.ids/1, 18. Halyard.Baseline.Halyard.Baseline.manifest/0, 19. Manifest.Halyard.Manifest.struct_owner/2, 20. Manifest.Halyard.Manifest.Decoder.decode_struct/3, 21. Halyard.JSON.Encoder.Halyard.Fact.encode/2, 22. Halyard.Kernel.Halyard.Wire.encode_json/3, 23. Halyard.Kernel.Halyard.Wire.escape/1, 24. Halyard.Baseline.Halyard.Baseline.InputV1.type_name/0, 25. Halyard.Kernel.Halyard.TypeName.same?/2, 26. Halyard.Baseline.Halyard.Baseline.EntryV1.type_name/0, 27. Halyard.Kernel.Halyard.TypeName.same?/2, 28. Halyard.Baseline.Halyard.Baseline.EntryV1.decode/1, 29. Manifest.Halyard.Manifest.Values.decode/5, 30. Halyard.Kernel.Halyard.Wire.escape/1, 31. Halyard.Kernel.Halyard.TypeName.name?/1, 32. Halyard.Kernel.Halyard.Wire.escape/1, 33. Halyard.Baseline.Halyard.Baseline.InputV1.type_name/0, 34. Halyard.Kernel.Halyard.TypeName.same?/2, 35. Halyard.Baseline.Halyard.Baseline.EntryV1.type_name/0, 36. Halyard.Kernel.Halyard.TypeName.same?/2, 37. Halyard.Baseline.Halyard.Baseline.EntryV1.decode/1, 38. Manifest.Halyard.Manifest.Values.decode/5, 39. Halyard.Kernel.Halyard.Wire.escape/1, 40. Halyard.Kernel.Halyard.TypeName.name?/1, 41. Halyard.Kernel.Halyard.Wire.escape/1, 42. Halyard.Baseline.Halyard.Baseline.RelatedV1.type_name/0, 43. Halyard.Kernel.Halyard.TypeName.same?/2, 44. Halyard.Kernel.Halyard.TypeName.parse/1."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Link.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Problem.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Fact.read/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Halyard.Marks.ids/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Baseline.Halyard.Baseline.manifest/0`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Manifest.Halyard.Manifest.struct_owner/2`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Manifest.Halyard.Manifest.Decoder.decode_struct/3`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.JSON.Encoder.Halyard.Fact.encode/2`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Kernel.Halyard.Wire.encode_json/3`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace contains span `Halyard.Kernel.Halyard.TypeName.parse/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Link.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Problem.from_map/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Fact.read/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Marks.ids/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Facts.facts/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Baseline.Halyard.Baseline.manifest/0`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Manifest.Halyard.Manifest.struct_owner/2`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Manifest.Halyard.Manifest.Decoder.decode_struct/3`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.JSON.Encoder.Halyard.Fact.encode/2`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Kernel.Halyard.Wire.encode_json/3`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Halyard.Notice.clean_text/2`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Kernel.Halyard.Wire.escape/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Page.Halyard.Link.name/1`.",
+        "The `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace no longer contains `Halyard.Kernel.Halyard.TypeName.parse/1`.",
+        "Span order in the `vectors-facts-16-outline-the-outline-prints-facts-after-links-and-before-warnings` trace matches the target."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T33",
+      "key": "seq:vectors-facts-22-diff-removed-facts-are-a-page",
+      "title": "Change vectors-facts-22-diff-removed-facts-are-a-page flow",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:283"
+      ],
+      "steps": [
+        "Add call `test → Halyard.Halyard.Page.from_map/1` first.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Page.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Block.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Block.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Action.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Scope.from_map/1`.",
+        "Add call `test → Halyard.Halyard.Page.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Page.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Block.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Block.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Action.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Scope.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.read/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Fact.read/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Frames.diff/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Action.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.legacy_submit/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.to_map/1` after `Halyard.Action.legacy_submit/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Scope.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Fact.to_map/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Action.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.legacy_submit/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.to_map/1` after `Halyard.Action.legacy_submit/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Scope.to_map/1`.",
+        "Remove call `test → Page.Halyard.Page.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Block.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `test → Page.Halyard.Page.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Block.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.read/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard → Page.Halyard.Page.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.legacy_submit/1`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard → Page.Halyard.Page.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.legacy_submit/1`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Fact.read/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace contains span `Halyard.Halyard.Fact.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Fact.read/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Page.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-22-diff-removed-facts-are-a-page` trace no longer contains `Page.Halyard.Fact.to_map/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T34",
+      "key": "seq:vectors-facts-25-diff-an-actions-change-is-a-page",
+      "title": "Change vectors-facts-25-diff-an-actions-change-is-a-page flow",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:283"
+      ],
+      "steps": [
+        "Add call `test → Halyard.Halyard.Page.from_map/1` first.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Page.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Block.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Block.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Action.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Scope.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.read/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Fact.read/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Frames.diff/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Action.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.legacy_submit/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.to_map/1` after `Halyard.Action.legacy_submit/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Scope.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Fact.to_map/1`.",
+        "Remove call `test → Page.Halyard.Page.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Block.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.read/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard → Page.Halyard.Page.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.legacy_submit/1`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Fact.read/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace contains span `Halyard.Halyard.Fact.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Fact.read/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Page.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-25-diff-an-actions-change-is-a-page` trace no longer contains `Page.Halyard.Fact.to_map/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T35",
+      "key": "seq:vectors-facts-26-diff-a-subject-change-is-a-page",
+      "title": "Change vectors-facts-26-diff-a-subject-change-is-a-page flow",
+      "why": null,
+      "depends_on": [],
+      "files": [
+        "elixir/lib/halyard/types.ex:283"
+      ],
+      "steps": [
+        "Add call `test → Halyard.Halyard.Page.from_map/1` first.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Page.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Block.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Block.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Action.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.from_map/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Scope.from_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.read/1` after `Halyard.Wire.decode/4`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.decode/4` after `Halyard.Fact.read/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Frames.diff/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Action.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Action.legacy_submit/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Scope.to_map/1` after `Halyard.Action.legacy_submit/1`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Scope.to_map/1`.",
+        "Add call `Halyard.Kernel → Halyard.Halyard.Fact.to_map/1` after `Halyard.Wire.encode/2`.",
+        "Add call `Halyard → Halyard.Kernel.Halyard.Wire.encode/2` after `Halyard.Fact.to_map/1`.",
+        "Remove call `test → Page.Halyard.Page.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Block.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.from_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.read/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "Remove call `Halyard → Page.Halyard.Page.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Action.legacy_submit/1`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Scope.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "Remove call `Halyard.Kernel → Page.Halyard.Fact.to_map/1`.",
+        "Remove call `Page → Halyard.Kernel.Halyard.Wire.encode/2`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Fact.read/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace contains span `Halyard.Halyard.Fact.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Page.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.decode/4`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Block.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Action.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Scope.from_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Fact.read/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Page.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Halyard.Kernel.Halyard.Wire.encode/2`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Action.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Action.legacy_submit/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Scope.to_map/1`.",
+        "The `vectors-facts-26-diff-a-subject-change-is-a-page` trace no longer contains `Page.Halyard.Fact.to_map/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T36",
+      "key": "seq:vectors-scale-20000-sibling-sections",
+      "title": "Change vectors-scale-20000-sibling-sections flow",
+      "why": null,
+      "depends_on": [],
+      "files": [],
+      "steps": [
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.validate/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Markup.empty?/1` after `Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Markup.empty?/1`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-scale-20000-sibling-sections` trace contains span `Halyard.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-20000-sibling-sections` trace contains span `Halyard.Halyard.Markup.empty?/1`.",
+        "The `vectors-scale-20000-sibling-sections` trace no longer contains `Page.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-20000-sibling-sections` trace no longer contains `Page.Halyard.Markup.empty?/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T37",
+      "key": "seq:vectors-scale-400-sections-of-100-entries",
+      "title": "Change vectors-scale-400-sections-of-100-entries flow",
+      "why": null,
+      "depends_on": [],
+      "files": [],
+      "steps": [
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.validate/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Markup.empty?/1` after `Halyard.Marks.ids/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.build/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Markup.empty?/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-scale-400-sections-of-100-entries` trace contains span `Halyard.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-400-sections-of-100-entries` trace contains span `Halyard.Halyard.Markup.empty?/1`.",
+        "The `vectors-scale-400-sections-of-100-entries` trace no longer contains `Page.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-400-sections-of-100-entries` trace no longer contains `Page.Halyard.Markup.empty?/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T38",
+      "key": "seq:vectors-scale-an-edit-of-4999-moves",
+      "title": "Change vectors-scale-an-edit-of-4999-moves flow",
+      "why": null,
+      "depends_on": [],
+      "files": [],
+      "steps": [
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.build/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Markup.empty?/1` after `Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Markup.empty?/1`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-scale-an-edit-of-4999-moves` trace contains span `Halyard.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-an-edit-of-4999-moves` trace contains span `Halyard.Halyard.Markup.empty?/1`.",
+        "The `vectors-scale-an-edit-of-4999-moves` trace no longer contains `Page.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-an-edit-of-4999-moves` trace no longer contains `Page.Halyard.Markup.empty?/1`."
+      ],
+      "questions": []
+    },
+    {
+      "id": "T39",
+      "key": "seq:vectors-scale-one-section-of-40000-entries",
+      "title": "Change vectors-scale-one-section-of-40000-entries flow",
+      "why": null,
+      "depends_on": [],
+      "files": [],
+      "steps": [
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.validate/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Markup.empty?/1` after `Halyard.Marks.ids/1`.",
+        "Add call `Halyard.Tree → Halyard.Halyard.Marks.ids/1` after `Halyard.Tree.build/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Markup.empty?/1`.",
+        "Remove call `Halyard.Tree → Page.Halyard.Marks.ids/1`."
+      ],
+      "blast_radius": [],
+      "acceptance": [
+        "The `vectors-scale-one-section-of-40000-entries` trace contains span `Halyard.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-one-section-of-40000-entries` trace contains span `Halyard.Halyard.Markup.empty?/1`.",
+        "The `vectors-scale-one-section-of-40000-entries` trace no longer contains `Page.Halyard.Marks.ids/1`.",
+        "The `vectors-scale-one-section-of-40000-entries` trace no longer contains `Page.Halyard.Markup.empty?/1`."
+      ],
+      "questions": []
+    }
+  ]
 }
