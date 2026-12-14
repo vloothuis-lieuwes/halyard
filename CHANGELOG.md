@@ -11,6 +11,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   its draft and its problem.
 - Core 6.5: a client may leave out an input's label that equals the label
   of its form. Lit and Swift do; Swift: `InputControl.labelHidden`.
+- Core 6.5 and 20.6: a decoration may say that a markup's label is clear
+  from its surroundings. A client that draws it leaves out the visible
+  label and keeps it for assistive technology.
 - Core 10.1, Lit: after a dismiss, the browser's back no longer shows the
   same screen twice.
 - Swift: on iOS, a one-line input with a placeholder shows its label above it.
