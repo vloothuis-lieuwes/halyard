@@ -48,6 +48,7 @@ export interface Inspection {
     isStatic: boolean;
     confirmedPosition?: string;
     overlaid: boolean;
+    history?: readonly string[];
     pending: { action: string; subjects: string[]; fields: string[] }[];
   };
   /** The element belongs to a view that is leaving the screen. */
@@ -336,11 +337,13 @@ export function inspection(view: DrawnView, el: Element | null, brief = false): 
   if (bad) out["3 invalid"] = `${bad.code} (${bad.id})`;
   out["4 json"] = page;
   const session = view.ctx.session;
+  const history = session.history;
   out["5 session"] = {
     stream: session.stream,
     isStatic: session.isStatic,
     confirmedPosition: session.confirmed?.position,
     overlaid: session.overlaid,
+    ...(history ? { history } : {}),
     pending: session.pending.map((s) => ({
       action: s.action,
       subjects: s.subjects ?? (s.subject ? [s.subject] : []),

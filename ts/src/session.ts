@@ -70,6 +70,24 @@ export const MAX_HELD_FRAMES = 256;
  * Framework-agnostic: subscribe to be told about every change.
  */
 export class PageSession {
+  private events: string[] | undefined;
+
+  /** Start recording up to 100 session events. Disabling clears the history. */
+  recordHistory(enabled: boolean): void {
+    if (enabled) this.events ??= [];
+    else this.events = undefined;
+  }
+
+  get history(): readonly string[] | undefined {
+    return this.events?.slice();
+  }
+
+  private record(event: string): void {
+    if (!this.events) return;
+    if (this.events.length === 100) this.events.shift();
+    this.events.push(event);
+  }
+
   /** The page as the server last confirmed it. */
   confirmed: Page | null = null;
   /** The page to show: {@link PageSession.confirmed} with the pending changes. */
@@ -315,7 +333,8 @@ export class PageSession {
    * submits whose changes the fetched page confirms; a failed fetch drops
    * them too.
    */
-  private requestFetch(settle: readonly QueuedSubmit[] = []): Promise<void> {
+  private requestFetch(reason: string, settle: readonly QueuedSubmit[] = []): Promise<void> {
+    this.record("reload: " + reason);
     const w = this.fetchWaiting;
     if (w) {
       if (!settle.length) w.forPage = true;
@@ -372,8 +391,9 @@ export class PageSession {
     }
     const step = await this.serial((): Step => {
       if (this.gone) return null;
+      this.record(frame.gone ? "stream: gone" : frame.reload ? "stream: reload" : frame.page ? "stream: page" : frame.edit ? "stream: edit" : "stream: patch");
       const conf = this.confirmed;
-      if (!conf || frame.reload) return { wait: this.requestFetch() };
+      if (!conf || frame.reload) return { wait: this.requestFetch(conf ? "stream requested" : "missing page") };
       if (frame.gone) {
         this.setGone(frame.gone);
         return null;
@@ -392,7 +412,7 @@ export class PageSession {
       this.setGone(frame.gone ?? { code: "not_found" });
       return null;
     }
-    if (next === RELOAD) return { wait: this.requestFetch(settle) };
+    if (next === RELOAD) return { wait: this.requestFetch("frame mismatch", settle) };
     this.install(next, settle, from ? { from } : "stream");
     return null;
   }
@@ -497,6 +517,7 @@ export class PageSession {
    * their frames are not applied. The session can be used again afterwards.
    */
   close(): void {
+    this.recordHistory(false);
     this.watching?.abort();
     for (const e of this.entries) e.detached = true;
     this.entries = [];
@@ -575,11 +596,13 @@ export class PageSession {
     });
     this.madeOf.set(e, ++this.made);
     this.entries.push(e);
+    this.record("queue: added");
     this.problemsBy.delete(subject);
     this.warningsBy.delete(subject);
     this.focus = null;
     this.changed();
     const r = await e.result;
+    if (!e.detached) this.record("queue: " + (r.kind === "outcome" ? (r.outcome.outcome === "stored" ? "stored" : "refused") : r.kind));
     return this.handle(e, r, subject, signal);
   }
 
@@ -601,7 +624,7 @@ export class PageSession {
     }
     if (r.kind === "unknown") {
       if (!e.detached) {
-        this.requestFetch([e]).catch((err) => {
+        this.requestFetch("unknown outcome", [e]).catch((err) => {
           this.streamError = err;
           this.changed();
         });
@@ -626,6 +649,7 @@ export class PageSession {
       this.changed();
     } else {
       const f = frame;
+      if (out.frame) this.record("outcome: frame");
       const step = await this.serial((): Step => {
         if (this.gone || e.detached) {
           this.remove([e]);
@@ -633,7 +657,7 @@ export class PageSession {
           return null;
         }
         const conf = this.confirmed;
-        if (!conf || f.reload) return { wait: this.requestFetch([e]) };
+        if (!conf || f.reload) return { wait: this.requestFetch(out.frame ? "outcome reload" : "missing frame", [e]) };
         if (f.gone) {
           this.remove([e]);
           this.setGone(f.gone);
@@ -646,7 +670,7 @@ export class PageSession {
         }
         // The frame may be older than the page when the page took a stream
         // frame, a fetch or a later answer after this submit was sent.
-        if (this.fetchWaiting || this.newestSeq > e.sentSeq) return { wait: this.requestFetch([e]) };
+        if (this.fetchWaiting || this.newestSeq > e.sentSeq) return { wait: this.requestFetch("outcome superseded", [e]) };
         return this.take(conf, f, [e], e);
       });
       if (step) {

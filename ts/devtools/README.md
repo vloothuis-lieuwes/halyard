@@ -18,6 +18,13 @@ A browser extension for developers of Halyard apps that use the Lit client
   edit mode (`@sourcehaven/halyard/lit/inspect-edit`) is in the page, not
   in this pane.
 
+To record events, select an element inside the page in Elements. In the
+console run `document.querySelector("halyard-app").inspectContext($0).session.recordHistory(true)`.
+Reselect the element to refresh **5 session**. Its history holds the last
+100 events in order, including stream frames, queue results and reload
+reasons. Recording starts empty and keeps no payloads. Pass `false` to
+stop and clear it. Closing the session also clears it.
+
 The extension asks for no permissions. It evaluates two fixed expressions
 in the inspected page and shows the answers in the browser's own object
 viewer. It has no build step and no dependencies.
