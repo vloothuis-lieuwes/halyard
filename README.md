@@ -34,7 +34,7 @@ never carry information.
 | `spec/scenarios/` | Client scenarios that `halyard scenarios` plays. |
 | `go/` | Go runtime. The module root holds the protocol types; `spec/design/code-layout.md` describes the layout. |
 | `go/domain/` | Rules both sides run: pages, actions and forms, frames, manifests, the baseline types. |
-| `go/client/` | HTTP client, page session, navigation and regions, inputs, the outline. |
+| `go/client/` | HTTP client, [page session](spec/design/session-invariants.md), navigation and regions, inputs, the outline. |
 | `go/server/` | HTTP server helpers, and fitting responses to a client's caps. |
 | `go/cmd/`, `go/gen/`, `go/vectors/` | The `halyard` tool (gen, bundle, diff, conform, scenarios), code generation, the shared vectors. |
 | `go/client/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
