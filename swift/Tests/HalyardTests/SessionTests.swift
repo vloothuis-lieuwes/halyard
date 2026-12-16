@@ -363,13 +363,16 @@ private actor Slow: SessionClient {
 
 @MainActor @Test func aTimeoutDropsTheQueueAndIsNotResent() async throws {
     let client = FakeClient([board(), board()])
-    let queue = SubmitQueue(client: client, timeout: .milliseconds(50))
+    let queue = SubmitQueue(client: client, timeout: nil)
     let s = PageSession(client: client, path: "/board", backoff: { _ in .zero }, queue: queue)
     try await s.load()
     let move = try #require(s.page?.actions?.first)
     let a = Task { try await s.submit(move, .init(subject: "A", target: "done")) }
     try await until { await client.submits.count == 1 }
     let b = Task { try await s.submit(move, .init(subject: "B", target: "done")) }
+    // Inject the timeout only after the dependent work is queued.
+    try await until { s.pending.count == 2 }
+    await client.answer(0, .failure(SessionError.timedOut))
     await #expect(throws: SessionError.timedOut) { try await a.value }
     await #expect(throws: SubmitDropped.self) { try await b.value }
     let expected = try sessionCases().lostResponse.requests
