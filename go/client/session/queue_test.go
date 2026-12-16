@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -195,6 +196,10 @@ func TestRefusalDropsLaterSubmitsOnTheSameSubject(t *testing.T) {
 }
 
 func TestQueueTimeoutBoundsTheWait(t *testing.T) {
+	synctest.Test(t, testQueueTimeout)
+}
+
+func testQueueTimeout(t *testing.T) {
 	block := make(chan struct{})
 	defer close(block)
 	f := &ctxFake{fake: &fake{pages: []*halyard.Page{queuePage("1")}}, block: block}
@@ -205,6 +210,10 @@ func TestQueueTimeoutBoundsTheWait(t *testing.T) {
 	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 1 })
 	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
+	synctest.Wait()
+	if s.Snapshot().Pending != 2 {
+		t.Fatal("expected both submits pending before timeout")
+	}
 	start := time.Now()
 	r1 := <-c1
 	if _, ok := errors.AsType[*Unknown](r1.err); !ok {
