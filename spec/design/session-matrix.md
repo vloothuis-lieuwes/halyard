@@ -16,8 +16,8 @@ or a failed suite prevents a complete report.
 
 The [shared cases](../session-cases.json) exercise the session layer using
 each client's controlled transport. The tests hold back an answer until
-the dependent submissions are queued. For lost responses, Go and Swift
-let the transport time out and TypeScript rejects the request.
+the dependent submissions are queued. For lost responses, Go advances a
+virtual clock, Swift injects a timeout and TypeScript rejects the request.
 
 - **Concurrent bulk edit** checks the read token after a stream update
   under core 6.8 and 7.3 rule 11.
