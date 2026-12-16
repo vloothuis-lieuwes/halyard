@@ -2161,8 +2161,11 @@ describe("inspect", () => {
   afterEach(() => app.remove());
 
   it("shows only pending bulk metadata", () => {
-    const views = (app as unknown as { drawn: Map<string, { ctx: { session: import("@sourcehaven/halyard").PageSession } }> }).drawn;
-    const session = [...views.values()].find(v => v.ctx.session.page?.path === "/list")!.ctx.session;
+    const el = app.querySelector('.hy-main-area [data-hy-id="a"]')!;
+    const session = app.inspectContext(el)!.session;
+    expect(app.inspect(el)["5 session"]?.history).toBeUndefined();
+    session.recordHistory(true);
+    expect(app.inspect(el)["5 session"]?.history).toEqual([]);
     const pending = vi.spyOn(session, "pending", "get").mockReturnValue([{
       action: "move", path: "/list", position: "1", subjects: ["a", "b"], values: { text: "private draft" },
       subjectPreconditions: { a: { owner: "private token" }, b: { owner: "v2", status: "v3" } },

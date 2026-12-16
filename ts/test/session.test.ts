@@ -316,6 +316,22 @@ describe("PageSession", () => {
     expect(s.focus).toBeNull();
   });
 
+  it("bounds opt-in history and excludes payloads", async () => {
+    const c = new FakeClient();
+    c.pages = [board(), board()];
+    const s = await session(c);
+    expect(s.history).toBeUndefined();
+    s.recordHistory(true);
+    for (let i = 0; i < 101; i++) await s.apply({ position: "p1", base: "p1", patch: {} });
+    c.answer = async () => ({ outcome: "stored" });
+    await s.submit(s.page!.actions![1]!, { subject: "A", field: "priority", values: { value: "private" } });
+    expect(s.history).toHaveLength(100);
+    expect(s.history?.slice(-3)).toEqual(["queue: added", "queue: stored", "reload: missing frame"]);
+    expect(JSON.stringify(s.history)).not.toContain("private");
+    s.recordHistory(false);
+    expect(s.history).toBeUndefined();
+  });
+
   it("settles a stored submit even when observers throw", async () => {
     const c = new FakeClient();
     c.pages = [board()];
