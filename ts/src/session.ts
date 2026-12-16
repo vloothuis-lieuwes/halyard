@@ -36,7 +36,7 @@ export interface SessionOptions {
   kinds?: OptimisticKinds;
   /** The prop types of the block types the client knows, for `set`. Default: the baseline only. `Catalog.propTypes` fits. */
   types?: PropTypes;
-  /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
+  /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s with up to 20% downward jitter. */
   backoff?: (attempt: number) => number;
   /**
    * Called with the cleaned notice of a stored outcome (spec 7.3 rule 19),
@@ -51,7 +51,7 @@ export interface SessionOptions {
 /** State of the stream in {@link PageSession.watch}. */
 export type StreamState = "idle" | "connecting" | "live" | "reconnecting";
 
-const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
+const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n) * (1 - Math.random() * 0.2);
 
 /** A step's follow-up: a fetch it requested, awaited outside the serial order. */
 type Step = { wait: Promise<void> } | null;
@@ -172,7 +172,16 @@ export class PageSession {
 
   /** Tells the listeners about a change that leaves the page as it is, such as a held frame. */
   private notify(): void {
-    for (const fn of this.listeners) fn(this);
+    for (const fn of this.listeners) this.observe(() => fn(this));
+  }
+
+  // As in SubmitQueue, report observer failures outside the protocol operation.
+  private observe(fn: () => void): void {
+    try {
+      fn();
+    } catch (err) {
+      queueMicrotask(() => { throw err; });
+    }
   }
 
   /**
@@ -420,8 +429,9 @@ export class PageSession {
     this.watching = ctl;
     const sig = signal ? AbortSignal.any([signal, ctl.signal]) : ctl.signal;
     let attempt = 0;
+    let openedAt: number | undefined;
     const opened = (): void => {
-      attempt = 0;
+      openedAt ??= performance.now();
       this.streamError = null;
       this.connectionLost = false;
       this.setStream("live");
@@ -430,6 +440,7 @@ export class PageSession {
     this.setStream("connecting");
     try {
       while (!sig.aborted && !this.gone) {
+        openedAt = undefined;
         try {
           const p = this.confirmed ?? (await this.load(sig));
           const end = await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
@@ -450,6 +461,7 @@ export class PageSession {
           this.connectionLost = true;
         }
         if (sig.aborted || this.gone) break;
+        if (openedAt !== undefined && performance.now() - openedAt >= 10_000) attempt = 0;
         this.setStream("reconnecting");
         const wake = new AbortController();
         this.waking = wake;
@@ -526,7 +538,7 @@ export class PageSession {
       s.subjects = [...perf.subjects];
       if (perf.target) s.target = perf.target;
       if (action.touches?.length) {
-        const r = new Resolver(page);
+        const r = new Resolver(perf.read?.page ?? page);
         const all: Record<string, Record<string, string>> = {};
         for (const id of s.subjects) {
           const pre = r.preconditions(action, id);
@@ -653,7 +665,7 @@ export class PageSession {
       this.changed();
     }
     const notice = noticeOf(out);
-    if (notice && !e.detached) this.onNotice?.(notice);
+    if (notice && !e.detached) this.observe(() => this.onNotice?.(notice));
     return out;
   }
 

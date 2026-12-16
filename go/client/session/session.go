@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -59,7 +60,7 @@ type Options struct {
 	// (spec 6.7). Nil knows the baseline only.
 	Types PropTypes
 	// Backoff returns the wait before reconnect attempt n, from 0. The
-	// default doubles from 500ms up to 30s.
+	// default doubles from 500ms up to 30s with up to 20% downward jitter.
 	Backoff func(n int) time.Duration
 	// OnChange is called after every change, without locks held. It must
 	// not block for long.
@@ -215,7 +216,8 @@ type Session struct {
 func New(q *Queue, path string, opts Options) *Session {
 	if opts.Backoff == nil {
 		opts.Backoff = func(n int) time.Duration {
-			return min(30*time.Second, 500*time.Millisecond<<min(n, 16))
+			delay := min(30*time.Second, 500*time.Millisecond<<min(n, 16))
+			return delay - rand.N(delay/5)
 		}
 	}
 	life, end := context.WithCancel(context.Background())
@@ -585,7 +587,15 @@ func (s *Session) Watch(ctx context.Context) {
 	attempt := 0
 	s.setState(Connecting, nil, false)
 	for ctx.Err() == nil && !s.isGone() {
-		err := s.follow(ctx, func() { attempt = 0 })
+		var openedAt time.Time
+		err := s.follow(ctx, func() {
+			if openedAt.IsZero() {
+				openedAt = time.Now()
+			}
+		})
+		if !openedAt.IsZero() && time.Since(openedAt) >= 10*time.Second {
+			attempt = 0
+		}
 		if errors.Is(err, client.ErrStatic) {
 			s.setState(Static, nil, true)
 			return
@@ -615,7 +625,7 @@ func (s *Session) Watch(ctx context.Context) {
 // Retry ends the wait of a stream that waits to reconnect, so it
 // reconnects at once (spec 11, stream status). It does nothing when the
 // stream does not wait. The backoff counter is kept: a stream that fails
-// again waits longer, unless it opened in between.
+// again waits longer, unless it stayed open for at least 10 seconds.
 func (s *Session) Retry() {
 	select {
 	case s.retry <- struct{}{}:
@@ -718,10 +728,14 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	if n := len(perf.Stack); n > 0 {
 		sub.Stack = halyard.Stack(slices.Clone(perf.Stack[max(0, n-halyard.MaxStack):]))
 	}
+	pageFrom := from
+	if perf.Read != nil && perf.Read.Page != nil {
+		pageFrom, readSeq = perf.Read.Page, min(readSeq, perf.Read.Seq)
+	}
 	if len(perf.Subjects) > 0 {
 		sub.Subjects, sub.Target = slices.Clone(perf.Subjects), perf.Target
 		if len(a.Touches) > 0 {
-			if r, err := action.NewResolver(from); err == nil {
+			if r, err := action.NewResolver(pageFrom); err == nil {
 				for _, id := range perf.Subjects {
 					if pre := r.Preconditions(a, id); len(pre) > 0 {
 						if sub.SubjectPreconditions == nil {
@@ -751,10 +765,6 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	}
 	if len(perf.Subjects) == 0 {
 		sub.Subject, sub.Target, sub.Field = perf.Subject, perf.Target, perf.Field
-		pageFrom := from
-		if perf.Read != nil && perf.Read.Page != nil {
-			pageFrom, readSeq = perf.Read.Page, min(readSeq, perf.Read.Seq)
-		}
 		if perf.Subject != "" && len(a.Touches) > 0 {
 			if r, err := action.NewResolver(pageFrom); err == nil {
 				if pre := r.PreconditionsFor(a, perf.Subject, changed); len(pre) > 0 {

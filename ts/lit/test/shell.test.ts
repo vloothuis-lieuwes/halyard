@@ -2160,6 +2160,22 @@ describe("inspect", () => {
 
   afterEach(() => app.remove());
 
+  it("shows only pending bulk metadata", () => {
+    const views = (app as unknown as { drawn: Map<string, { ctx: { session: import("@sourcehaven/halyard").PageSession } }> }).drawn;
+    const session = [...views.values()].find(v => v.ctx.session.page?.path === "/list")!.ctx.session;
+    const pending = vi.spyOn(session, "pending", "get").mockReturnValue([{
+      action: "move", path: "/list", position: "1", subjects: ["a", "b"], values: { text: "private draft" },
+      subjectPreconditions: { a: { owner: "private token" }, b: { owner: "v2", status: "v3" } },
+    }]);
+    try {
+      const result = app.inspect(app.querySelector('.hy-main-area [data-hy-id="a"]')!);
+      expect(result["5 session"]?.pending).toEqual([{ action: "move", subjects: ["a", "b"], fields: ["owner", "status"] }]);
+      expect(JSON.stringify(result)).not.toContain("private");
+    } finally {
+      pending.mockRestore();
+    }
+  });
+
   it("describes a block with its actions, drop targets, links and enclosing markup", () => {
     const el = app.querySelector('.hy-main-area [data-hy-id="a"]')!;
     const got = app.inspect(el);
@@ -2173,6 +2189,8 @@ describe("inspect", () => {
     expect(got["1 page"]).toMatchObject({ title: "List", path: "/list", position: "1" });
     expect(got["1 page"]!.region).toBeUndefined();
     expect(got["2 outline"]).toContain("# S");
+    expect(got["5 session"]).toMatchObject({ confirmedPosition: "1", overlaid: false, pending: [] });
+    expect(app.inspect(el, { brief: true })["5 session"]).toBeUndefined();
     expect(got["4 json"]!.blocks).toHaveLength(2);
     // A copy: editing it does not touch the session's page.
     (got["4 json"]!.blocks[0] as { label: string }).label = "changed";

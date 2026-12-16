@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   clone,
   optimisticMove,
@@ -316,6 +316,28 @@ describe("PageSession", () => {
     expect(s.focus).toBeNull();
   });
 
+  it("settles a stored submit even when observers throw", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const fail = () => { throw new Error("observer"); };
+    const s = open(c, { onNotice: fail });
+    await s.load();
+    s.subscribe(fail);
+    const later = vi.fn();
+    s.subscribe(later);
+    c.answer = async () => ({ outcome: "stored", notice: "Done", frame: { position: "p2", base: "p1", patch: {} } });
+    const report = vi.spyOn(globalThis, "queueMicrotask").mockImplementation(() => {});
+    try {
+      const out = await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+      expect(out.outcome).toBe("stored");
+      expect(s.pending).toHaveLength(0);
+      expect(later).toHaveBeenCalled();
+      expect(report.mock.calls.length).toBeGreaterThan(later.mock.calls.length);
+    } finally {
+      report.mockRestore();
+    }
+  });
+
   it("announces a stored notice once, after the frame and focus", async () => {
     const c = new FakeClient();
     c.pages = [board()];
@@ -421,6 +443,41 @@ describe("PageSession", () => {
     expect(states.at(-1)).toBe("idle");
     expect(states).not.toContain("reconnecting");
     expect(s.isStatic).toBe(true);
+  });
+
+  it("resets backoff after ten seconds open", async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [0, 9999, 10000].map(ms => async (_frame, _sig, opened) => {
+      opened?.();
+      now += ms;
+    });
+    const waits: number[] = [];
+    const s = open(c, { backoff: n => (waits.push(n), 0) });
+    const watching = s.watch();
+    try {
+      await until(() => c.positions.length === 4);
+      expect(waits).toEqual([0, 1, 0]);
+    } finally {
+      clock.mockRestore();
+      s.close();
+      await watching;
+    }
+  });
+
+  it("backs off across repeated short successful connections", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = Array.from({ length: 3 }, () => async (_frame, _sig, opened) => { opened?.(); });
+    const waits: number[] = [];
+    const s = open(c, { backoff: n => (waits.push(n), 0) });
+    const watching = s.watch();
+    await until(() => c.positions.length === 4);
+    s.close();
+    await watching;
+    expect(waits).toEqual([0, 1, 2]);
   });
 
   it("reconnects from the confirmed position with backoff", async () => {
@@ -658,6 +715,16 @@ describe("submits in order", () => {
     answers[1]!.resolve({ outcome: "stored", frame: { position: "p3", base: "p2", patch: { blocks: [blockA({ status: "s1", priority: "p3" }, "low")] } } });
     await b;
     expect(fieldValue(s.page)).toBe("low");
+  });
+
+  it("keeps bulk read tokens after a stream frame", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    const read = s.read()!;
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [blockA({ status: "s1", priority: "p2" }, "medium")] } });
+    await s.submit({ ...s.page!.actions![1]!, many: true }, { subjects: ["A", "B"], values: { value: "low" }, read });
+    expect(c.submits[0]?.subjectPreconditions?.A).toEqual({ priority: "p1" });
   });
 
   it("keeps the tokens of the page a form opened on after a stream frame (issue 33)", async () => {
