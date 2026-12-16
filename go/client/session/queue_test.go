@@ -484,15 +484,21 @@ func TestBulkSubmitUsesTheQueue(t *testing.T) {
 	var got halyard.Submit
 	g.answer("note/", func(s *halyard.Submit) (*halyard.Outcome, error) {
 		got = *s
-		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Base: "1", Patch: &halyard.Patch{}}}, nil
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "5", Base: "5", Patch: &halyard.Patch{}}}, nil
 	})
 	s, p := loaded(t, g, QueueOptions{})
-	touching := *actionByID(p, "note")
-	touching.Touches = []string{"owner"}
-	if _, err := s.Submit(context.Background(), &touching, Performance{Subjects: []string{"a", "b"}}); err != nil {
+	read := s.Read()
+	b := queuePage("5").Blocks[0]
+	b.V = map[string]string{"owner": "9"}
+	if err := s.Apply(context.Background(), &halyard.Frame{Position: "5", Base: "1", Patch: &halyard.Patch{Blocks: []halyard.Block{b}}}); err != nil {
 		t.Fatal(err)
 	}
-	if got.Subject != "" || len(got.Subjects) != 2 || got.Preconditions != nil {
+	touching := *actionByID(p, "note")
+	touching.Touches = []string{"owner"}
+	if _, err := s.Submit(context.Background(), &touching, Performance{Read: read, Subjects: []string{"a", "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got.SubjectPreconditions["a"]["owner"] != "1" || got.Subject != "" || len(got.Subjects) != 2 || got.Preconditions != nil {
 		t.Fatalf("bulk submit %+v", got)
 	}
 }

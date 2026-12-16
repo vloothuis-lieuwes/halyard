@@ -9,8 +9,8 @@ let package = Package(
         .library(name: "HalyardUI", targets: ["HalyardUI"]),
     ],
     targets: [
-        .target(name: "Halyard", path: "swift/Sources/Halyard"),
-        .target(name: "HalyardUI", dependencies: ["Halyard"], path: "swift/Sources/HalyardUI"),
+        .target(name: "Halyard", path: "swift/Sources/Halyard", exclude: ["GLOSSARY.md"]),
+        .target(name: "HalyardUI", dependencies: ["Halyard"], path: "swift/Sources/HalyardUI", exclude: ["GLOSSARY.md"]),
         .testTarget(name: "HalyardTests", dependencies: ["Halyard", "HalyardUI"], path: "swift/Tests/HalyardTests"),
     ]
 )

@@ -10,7 +10,9 @@ A browser extension for developers of Halyard apps that use the Lit client
   typed fields, decorations, place in the tree, class and version tokens,
   every action of its levels with whether the client offers it and why
   not, the page's title, path, position, facts, warnings and reported
-  problems, its outline and the whole page as JSON.
+  problems, its outline and the whole page as JSON. The session snapshot shows stream
+  state, confirmed position, edit overlay status and pending actions with
+  their subjects and precondition field names. It omits submit values.
 - a **Halyard** panel with a button that toggles the overlay of
   `@sourcehaven/halyard/lit/inspect`, when the app loads it. The overlay's
   edit mode (`@sourcehaven/halyard/lit/inspect-edit`) is in the page, not

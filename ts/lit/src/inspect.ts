@@ -42,6 +42,14 @@ export interface Inspection {
   "2 outline"?: string;
   "3 invalid"?: string;
   "4 json"?: Page;
+  /** A snapshot for DevTools. Never include submitted values. */
+  "5 session"?: {
+    stream: PageContext["session"]["stream"];
+    isStatic: boolean;
+    confirmedPosition?: string;
+    overlaid: boolean;
+    pending: { action: string; subjects: string[]; fields: string[] }[];
+  };
   /** The element belongs to a view that is leaving the screen. */
   leaving?: true;
   /** No Halyard view holds the element. */
@@ -327,6 +335,19 @@ export function inspection(view: DrawnView, el: Element | null, brief = false): 
   out["2 outline"] = bad ? "" : outline(page);
   if (bad) out["3 invalid"] = `${bad.code} (${bad.id})`;
   out["4 json"] = page;
+  const session = view.ctx.session;
+  out["5 session"] = {
+    stream: session.stream,
+    isStatic: session.isStatic,
+    confirmedPosition: session.confirmed?.position,
+    overlaid: session.overlaid,
+    pending: session.pending.map((s) => ({
+      action: s.action,
+      subjects: s.subjects ?? (s.subject ? [s.subject] : []),
+      fields: [...new Set([s.preconditions, ...Object.values(s.subjectPreconditions ?? {})]
+        .flatMap((pre) => Object.keys(pre ?? {})))],
+    })),
+  };
   return copy(out);
 }
 

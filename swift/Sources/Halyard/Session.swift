@@ -113,7 +113,10 @@ public final class PageSession {
     ///   - submitTimeout: For a queue made here: how long to wait for a submit's outcome. Nil waits forever.
     public init(
         client: any SessionClient, path: String, options: OptimisticOptions = .init(),
-        backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) },
+        backoff: @escaping @Sendable (Int) -> Duration = {
+            let delay = min(30_000, 500 << min($0, 16))
+            return .milliseconds(Int.random(in: (delay * 4 / 5)...delay))
+        },
         queue: SubmitQueue? = nil, submitTimeout: Duration? = .seconds(30), holdTimeout: Duration = .seconds(30)
     ) {
         self.holdTimeout = holdTimeout
@@ -308,9 +311,10 @@ public final class PageSession {
 
     private func follow() async {
         var attempt = 0
+        var openedAt: ContinuousClock.Instant?
         let opened: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, !Task.isCancelled else { return }
-            attempt = 0
+            if openedAt == nil { openedAt = .now }
             streamError = nil
             connectionLost = false
             setStream(.live)
@@ -318,6 +322,7 @@ public final class PageSession {
         isStatic = false
         setStream(.connecting)
         while !Task.isCancelled, gone == nil {
+            openedAt = nil
             do {
                 var from = confirmed
                 if from == nil { from = try await load() }
@@ -344,6 +349,7 @@ public final class PageSession {
                 connectionLost = true
             }
             if Task.isCancelled || gone != nil { break }
+            if let openedAt, openedAt.duration(to: .now) >= .seconds(10) { attempt = 0 }
             setStream(.reconnecting)
             let wait = Task { [backoff, attempt] in _ = try? await Task.sleep(for: backoff(attempt)) }
             waiting = wait
@@ -398,7 +404,7 @@ public final class PageSession {
             s.subject = nil
             s.field = nil
             if action.touches?.isEmpty == false {
-                let r = try Resolver(from)
+                let r = try Resolver(perf.read?.page ?? from)
                 var pre: [ID: [String: String]] = [:]
                 for id in subjects {
                     let p = r.preconditions(action, subject: id)
@@ -418,13 +424,9 @@ public final class PageSession {
             sentFields = names
             touches = touches.filter { names.contains($0) }
         }
-        var entryReadSeq = readSeq
+        let entryReadSeq = min(readSeq, perf.read?.seq ?? readSeq)
         if perf.subjects == nil, let subject = perf.subject, action.touches?.isEmpty == false {
-            var pageFrom = from
-            if let read = perf.read {
-                pageFrom = read.page
-                entryReadSeq = min(readSeq, read.seq)
-            }
+            let pageFrom = perf.read?.page ?? from
             let pre = try Resolver(pageFrom).preconditions(action, subject: subject, fields: sentFields)
             if !pre.isEmpty { s.preconditions = pre }
         }
