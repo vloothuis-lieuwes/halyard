@@ -14,7 +14,9 @@ import {
   type Submit,
   MAX_HELD_FRAMES,
 } from "../src/index.js";
-import { loadVectors } from "./vectors.js";
+import { readFileSync } from "node:fs";
+import { loadVectors, vectorDir } from "./vectors.js";
+const cases = JSON.parse(readFileSync(vectorDir + "/../session-cases.json", "utf8"));
 
 const board = (): Page => {
   const p = clone(loadVectors().find((f) => f.name === "optimistic")!.cases[0]!.page);
@@ -486,14 +488,14 @@ describe("PageSession", () => {
   it("backs off across repeated short successful connections", async () => {
     const c = new FakeClient();
     c.pages = [board()];
-    c.streams = Array.from({ length: 3 }, () => async (_frame, _sig, opened) => { opened?.(); });
+    c.streams = Array.from({ length: cases.shortStreams.closes }, () => async (_frame, _sig, opened) => { opened?.(); });
     const waits: number[] = [];
     const s = open(c, { backoff: n => (waits.push(n), 0) });
     const watching = s.watch();
-    await until(() => c.positions.length === 4);
+    await until(() => c.positions.length === cases.shortStreams.closes + 1);
     s.close();
     await watching;
-    expect(waits).toEqual([0, 1, 2]);
+    expect(waits).toEqual(cases.shortStreams.attempts);
   });
 
   it("reconnects from the confirmed position with backoff", async () => {
@@ -735,12 +737,15 @@ describe("submits in order", () => {
 
   it("keeps bulk read tokens after a stream frame", async () => {
     const c = new FakeClient();
-    c.pages = [board()];
+    const { read: initial, stream, sent } = cases.concurrentEdit;
+    const page = board();
+    page.blocks[0]!.v = { priority: initial };
+    c.pages = [page];
     const s = await session(c);
     const read = s.read()!;
-    await s.apply({ position: "p2", base: "p1", patch: { blocks: [blockA({ status: "s1", priority: "p2" }, "medium")] } });
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [blockA({ status: "s1", priority: stream }, "medium")] } });
     await s.submit({ ...s.page!.actions![1]!, many: true }, { subjects: ["A", "B"], values: { value: "low" }, read });
-    expect(c.submits[0]?.subjectPreconditions?.A).toEqual({ priority: "p1" });
+    expect(c.submits[0]?.subjectPreconditions?.A).toEqual({ priority: sent });
   });
 
   it("keeps the tokens of the page a form opened on after a stream frame (issue 33)", async () => {
@@ -846,7 +851,7 @@ describe("submits in order", () => {
     await a;
     await expect(a2).rejects.toEqual(new SubmitDropped("refused", { path: "/board", position: "p1", action: "prio", subject: "A", field: "priority", values: { value: "low" }, preconditions: { priority: "p1" } }));
     await until(() => c.submits.length === 2);
-    expect(c.submits[1]?.subject).toBe("B");
+    expect(c.submits.map(x => x.subject)).toEqual(cases.dependentRefusal.sent);
     expect(fieldValue(s.page)).toBe("high");
     answers[1]!.resolve({ outcome: "stored", frame: { position: "p2", base: "p1", patch: {} } });
     await b;
@@ -868,7 +873,7 @@ describe("submits in order", () => {
     await expect(a).rejects.toThrow("network");
     await expect(b).rejects.toBeInstanceOf(SubmitDropped);
     await expect(o).rejects.toMatchObject({ reason: "unknown" });
-    expect(c.submits).toHaveLength(1);
+    expect(c.submits).toHaveLength(cases.lostResponse.requests);
     expect(other.pending).toEqual([]);
     await until(() => s.page?.position === "p5");
   });

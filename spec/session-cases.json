@@ -1,0 +1,6 @@
+{
+  "concurrentEdit": { "read": "v1", "stream": "v2", "sent": "v1" },
+  "dependentRefusal": { "sent": ["A", "B"] },
+  "lostResponse": { "requests": 1 },
+  "shortStreams": { "closes": 3, "attempts": [0, 1, 2] }
+}

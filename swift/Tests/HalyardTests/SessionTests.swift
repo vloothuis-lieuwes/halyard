@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import os
 
 @testable import Halyard
 
@@ -41,6 +43,38 @@ private actor FakeClient: SessionClient {
         try? await Task.sleep(for: .seconds(60))
         return .closed
     }
+}
+
+private struct SessionCases: Decodable, Sendable {
+    struct Edit: Decodable { let read, stream, sent: String }
+    struct Refusal: Decodable { let sent: [ID] }
+    struct Lost: Decodable { let requests: Int }
+    struct Short: Decodable { let closes: Int; let attempts: [Int] }
+    let concurrentEdit: Edit
+    let dependentRefusal: Refusal
+    let lostResponse: Lost
+    let shortStreams: Short
+}
+
+private func sessionCases() throws -> SessionCases {
+    let data = try Data(contentsOf: repository.appending(path: "spec/session-cases.json"))
+    return try JSONDecoder().decode(SessionCases.self, from: data)
+}
+
+@MainActor @Test func shortStreamsKeepBackingOff() async throws {
+    let scenario = try sessionCases().shortStreams
+    let client = FakeClient([board()])
+    let close: Stream = { open, _ in await open(); return .closed }
+    await client.set(streams: Array(repeating: close, count: scenario.closes))
+    let attempts = OSAllocatedUnfairLock(initialState: [Int]())
+    let session = PageSession(client: client, path: "/board", backoff: { n in
+        attempts.withLock { $0.append(n) }
+        return .zero
+    })
+    let watching = Task { await session.watch() }
+    defer { watching.cancel() }
+    try await until { await client.positions.count == scenario.closes + 1 }
+    #expect(attempts.withLock { $0 } == scenario.attempts)
 }
 
 private struct Offline: Error {}
@@ -259,7 +293,9 @@ private actor Slow: SessionClient {
 }
 
 @MainActor @Test func sendsABulkSubmitWithoutOptimism() async throws {
+    let scenario = try sessionCases().concurrentEdit
     var page = board()
+    page.blocks[0].v = ["status": scenario.read]
     var close = Action(id: "close", kind: "submit", label: "Close", scope: Scope(level: "block"))
     close.many = true
     close.optimistic = "set"
@@ -269,7 +305,7 @@ private actor Slow: SessionClient {
     let s = try await loaded(client)
     let read = s.read()
     page.position = "p2"
-    page.blocks[0].v = ["status": "s2"]
+    page.blocks[0].v = ["status": scenario.stream]
     try await s.apply(Frame(position: "p2", base: "p1", patch: Patch(blocks: [page.blocks[0]])))
     let task = Task {
         try await s.submit(close, .init(subject: "A", values: ["status": .string("done")], subjects: ["A", "B"],
@@ -278,7 +314,7 @@ private actor Slow: SessionClient {
     try await until { await client.submits.count == 1 }
     let sent = await client.submits[0]
     #expect(sent.subjects == ["A", "B"])
-    #expect(sent.subjectPreconditions?["A"]?["status"] == "s1")
+    #expect(sent.subjectPreconditions?["A"]?["status"] == scenario.sent)
     #expect(sent.subject == nil)
     #expect(sent.preconditions == nil)
     #expect(screens(sent) == [Screen(path: "/home"), Screen(path: "/board")])
@@ -319,22 +355,28 @@ private actor Slow: SessionClient {
     _ = try await first.value
     await #expect(throws: SubmitDropped.self) { try await second.value }
     try await until { await client.submits.count == 2 }
-    #expect(await client.submits[1].subject == "B")
+    let expected = try sessionCases().dependentRefusal.sent
+    #expect(await client.submits.compactMap { $0.subject } == expected)
     await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p1", reload: false))))
     _ = try await other.value
 }
 
 @MainActor @Test func aTimeoutDropsTheQueueAndIsNotResent() async throws {
     let client = FakeClient([board(), board()])
-    let queue = SubmitQueue(client: client, timeout: .milliseconds(50))
+    let queue = SubmitQueue(client: client, timeout: nil)
     let s = PageSession(client: client, path: "/board", backoff: { _ in .zero }, queue: queue)
     try await s.load()
     let move = try #require(s.page?.actions?.first)
     let a = Task { try await s.submit(move, .init(subject: "A", target: "done")) }
+    try await until { await client.submits.count == 1 }
     let b = Task { try await s.submit(move, .init(subject: "B", target: "done")) }
+    // Inject the timeout only after the dependent work is queued.
+    try await until { s.pending.count == 2 }
+    await client.answer(0, .failure(SessionError.timedOut))
     await #expect(throws: SessionError.timedOut) { try await a.value }
     await #expect(throws: SubmitDropped.self) { try await b.value }
-    #expect(await client.submits.count == 1)
+    let expected = try sessionCases().lostResponse.requests
+    #expect(await client.submits.count == expected)
 }
 
 /// A task page whose form saves each field on its own (spec 6.5.4).
