@@ -2,7 +2,11 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -177,6 +181,14 @@ func TestRefusalDropsLaterSubmitsOnTheSameSubject(t *testing.T) {
 	if len(snap.Problems) != 1 || snap.Problems[0].Code != halyard.CodeStale {
 		t.Fatalf("problems %+v", snap.Problems)
 	}
+	var sent []string
+	for _, key := range g.sentKeys() {
+		_, id, _ := strings.Cut(key, "/")
+		sent = append(sent, strings.ToUpper(id))
+	}
+	if !slices.Equal(sent, sessionCases(t).DependentRefusal.Sent) {
+		t.Fatalf("sent %v", sent)
+	}
 	if owner(snap.Page) != "Ann" {
 		t.Fatal("dropped change still shown")
 	}
@@ -205,7 +217,7 @@ func TestQueueTimeoutBoundsTheWait(t *testing.T) {
 	if d, ok := errors.AsType[*Dropped](r2.err); !ok || d.Reason != DropUnknown {
 		t.Fatalf("second: %v", r2.err)
 	}
-	if n := f.submits(); n != 1 {
+	if n := f.submits(); n != sessionCases(t).LostResponse.Requests {
 		t.Fatalf("sent %d submits, want 1: an unknown result is never sent again", n)
 	}
 }
@@ -479,8 +491,48 @@ func TestFocusOnlyForTheLatestSubmit(t *testing.T) {
 	<-c2
 }
 
+func sessionCases(t *testing.T) (cases struct {
+	ConcurrentEdit   struct{ Read, Stream, Sent string }
+	DependentRefusal struct{ Sent []string }
+	LostResponse     struct{ Requests int }
+	ShortStreams     struct {
+		Closes   int
+		Attempts []int
+	}
+}) {
+	t.Helper()
+	data, err := os.ReadFile("../../../spec/session-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	return
+}
+
+func TestShortStreams(t *testing.T) {
+	c := sessionCases(t).ShortStreams
+	f := &fake{pages: []*halyard.Page{queuePage("1")}}
+	var attempts []int
+	f.stream = func(_ context.Context, frame func(*halyard.Frame) error) error {
+		if len(attempts) >= c.Closes {
+			return client.ErrStatic
+		}
+		return frame(&halyard.Frame{Position: "1", Base: "1", Patch: &halyard.Patch{}})
+	}
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{Backoff: func(n int) time.Duration { attempts = append(attempts, n); return 0 }})
+	s.Watch(context.Background())
+	if !slices.Equal(attempts, c.Attempts) {
+		t.Fatalf("attempts %v", attempts)
+	}
+}
+
 func TestBulkSubmitUsesTheQueue(t *testing.T) {
-	g := newGated(queuePage("1"))
+	c := sessionCases(t).ConcurrentEdit
+	p0 := queuePage("1")
+	p0.Blocks[0].V = map[string]string{"owner": c.Read}
+	g := newGated(p0)
 	var got halyard.Submit
 	g.answer("note/", func(s *halyard.Submit) (*halyard.Outcome, error) {
 		got = *s
@@ -489,7 +541,7 @@ func TestBulkSubmitUsesTheQueue(t *testing.T) {
 	s, p := loaded(t, g, QueueOptions{})
 	read := s.Read()
 	b := queuePage("5").Blocks[0]
-	b.V = map[string]string{"owner": "9"}
+	b.V = map[string]string{"owner": c.Stream}
 	if err := s.Apply(context.Background(), &halyard.Frame{Position: "5", Base: "1", Patch: &halyard.Patch{Blocks: []halyard.Block{b}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -498,7 +550,7 @@ func TestBulkSubmitUsesTheQueue(t *testing.T) {
 	if _, err := s.Submit(context.Background(), &touching, Performance{Read: read, Subjects: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got.SubjectPreconditions["a"]["owner"] != "1" || got.Subject != "" || len(got.Subjects) != 2 || got.Preconditions != nil {
+	if got.SubjectPreconditions["a"]["owner"] != c.Sent || got.Subject != "" || len(got.Subjects) != 2 || got.Preconditions != nil {
 		t.Fatalf("bulk submit %+v", got)
 	}
 }
