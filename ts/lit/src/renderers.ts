@@ -1,3 +1,4 @@
+import type { FormPresentation } from "./presentation.js";
 import {
   baseline,
   Catalog,
@@ -595,6 +596,17 @@ export class Renderers {
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
   /** @internal Layouts tried, in order, for a page no lens draws. */
   readonly layouts: Layout[] = [];
+  /** @internal Optional form presentation rules keyed by a submit action property. */
+  readonly presentations = new Map<string, FormPresentation>();
+
+  /** Register a local presentation for a namespaced submit action property.
+   * Clients without it draw the complete baseline form. */
+  formPresentation(key: string, fn: FormPresentation): this {
+    if (!key || this.presentations.has(key)) throw new Error("halyard: expected a unique form presentation key");
+    this.presentations.set(key, fn);
+    return this;
+  }
+
   /** @internal Registered input controls, by {@link inputKey}. */
   readonly inputs = new Map<string, InputRenderer>();
   /** The registered view functions by kind and name, for {@link Renderers.viewOf}. */

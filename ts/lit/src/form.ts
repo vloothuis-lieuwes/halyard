@@ -339,7 +339,8 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
 export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const d = baseline.decodeInputV1(b.props);
   if (!d.ok) return unsupported(b.label, b.type);
-  const p = d.value;
+  const stateHint = ctx.inputPresentation(b.id);
+  const p = stateHint === "required" ? { ...d.value, required: true } : d.value;
   const form = ctx.resolver?.formOf(b.id) ?? null;
   const readonly = p.readonly || form === null;
   const value = !readonly && ctx.typed.has(b.id) ? ctx.typed.get(b.id) : initialValue(p);
@@ -361,7 +362,7 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const state = auto === "saving" ? msg("saving") : auto === "error" && !err ? msg("notSaved") : "";
   // An empty input has no value to read, so a style that draws inputs as text can still show the field.
   const empty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
-  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
+  return html`<div ?hidden=${stateHint === "hidden"} class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
     ${p.input === "boolean" ? html`${c}${label}` : html`${label}${c}`}
     ${auto !== null ? html`<span class="hy-save-state ${auto ? `hy-state-${auto}` : ""}" aria-live="polite">${state}</span>` : nothing}
     ${p.help ? html`<div class="hy-help">${t(p.help)}</div>` : nothing}

@@ -1245,6 +1245,79 @@ describe("<halyard-app> shell", () => {
     expect(server.submits[0]).toMatchObject({ action: "save", subject: "f", values: { doc: "up-1" } });
   });
 
+  function conditionalForm() {
+    server.pages["/list"] = page("/list", form("Edit", [
+      { label: "Kind", props: { name: "kind", input: "text", required: true, value: "basic" } },
+      { label: "Note", props: { name: "note", input: "text", value: "original" } },
+    ], [{ id: "save", label: "Save", props: { "example.form": { show: "advanced" } } }]));
+  }
+
+  const field = (name: string) => app.querySelector<HTMLInputElement>(`[data-hy-input="in:${name}"]`)!;
+  const conditions = () => new Renderers().formPresentation("example.form", (config, values) => {
+    const active = values.get("kind") === (config as { show: string }).show;
+    return new Map([["note", active ? "required" : "hidden"], ["kind", "hidden"]]);
+  });
+
+  it("makes conditional inputs required, keeping drafts through hiding without submitting hidden edits", async () => {
+    conditionalForm();
+    await mount((a) => (a.renderers = conditions()));
+    expect(field("kind").closest("[hidden]")).toBeNull();
+    expect(field("note").closest("[hidden]")).not.toBeNull();
+    type(field("kind"), "advanced");
+    await settle(app);
+    expect(field("note").required).toBe(true);
+    expect(field("note").closest("[hidden]")).toBeNull();
+    type(field("note"), "");
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(server.submits).toHaveLength(0);
+    expect(app.querySelector(".hy-input.hy-invalid")).not.toBeNull();
+    type(field("note"), "unsaved");
+    type(field("kind"), "basic");
+    await settle(app);
+    type(field("kind"), "advanced");
+    await settle(app);
+    expect(field("note").value).toBe("unsaved");
+    type(field("kind"), "basic");
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(server.submits[0]?.values).toEqual({ kind: "basic", note: "original" });
+  });
+
+  it("shows a hidden field when the server names it in a refusal", async () => {
+    conditionalForm();
+    server.answer = async () => ({ outcome: "refused", refused: [{ path: "/values/note", detail: "Check note", code: "invalid" }] });
+    await mount((a) => (a.renderers = conditions()));
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(field("note").closest("[hidden]")).toBeNull();
+    expect(app.querySelector(".hy-input.hy-invalid")?.textContent).toContain("Check note");
+    type(field("note"), "fixed");
+    await settle(app);
+    expect(field("note").closest("[hidden]")).toBeNull();
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(server.submits.at(-1)?.values).toMatchObject({ note: "fixed" });
+  });
+
+  it("falls back to the baseline when a presentation cannot read its configuration", async () => {
+    conditionalForm();
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await mount((a) => (a.renderers = new Renderers().formPresentation("example.form", () => { throw new Error("bad configuration"); })));
+    expect(field("note").closest("[hidden]")).toBeNull();
+    expect(warning).toHaveBeenCalledWith("halyard: form presentation failed, using the original form");
+  });
+
+  it("leaves a form usable without its presentation extension", async () => {
+    conditionalForm();
+    await mount();
+    expect(field("note").closest("[hidden]")).toBeNull();
+    type(field("note"), "kept");
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(server.submits[0]?.values).toEqual({ kind: "basic", note: "kept" });
+  });
+
   it("offers the blocks of a relation source and sends the chosen id", async () => {
     server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "halyard.entry@1", label: "Ann" }] });
     server.pages["/p"] = page("/p", form("Assign", [{ label: "Who", props: { name: "who", input: "relation", source: "/people" } }], [{ id: "assign", label: "Assign" }]));

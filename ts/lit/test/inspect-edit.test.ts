@@ -149,7 +149,7 @@ describe("inspector edit mode", () => {
 
   it("takes over no typed values from a session with edits", () => {
     const typed = new Map<string, unknown>([["in:name", "x"]]);
-    const target = { typed: new Map(), forms: new Map(), ids: new Map() } as unknown as PageContext;
+    const target = { presentation: new Map(), typed: new Map(), forms: new Map(), ids: new Map() } as unknown as PageContext;
     PageContext.prototype.adoptTyped.call(target, { session: { overlaid: true }, typed, forms: new Map(), ids: new Map() } as unknown as PageContext);
     expect(target.typed).not.toBe(typed);
     PageContext.prototype.adoptTyped.call(target, { session: { overlaid: false }, typed, forms: new Map(), ids: new Map() } as unknown as PageContext);

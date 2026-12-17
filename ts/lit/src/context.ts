@@ -1,3 +1,4 @@
+import { present, type InputPresentation } from "./presentation.js";
 import { msg } from "./i18n.js";
 import {
   actionForm,
@@ -119,6 +120,7 @@ export interface ScreenHost {
 export interface FormState {
   /** Messages per input block id, from the last check or refusal. */
   errors: Record<string, string>;
+  refused?: Set<string>;
   /** Set while a submit of this form waits for its outcome. */
   busy?: boolean;
   /** Set when the submit has waited long enough to say "Saving…". */
@@ -272,6 +274,7 @@ export class PageContext {
       }
       this.settled.note(page);
       this.cached = { page, resolver: r };
+      this.presentation.clear();
     }
     return this.cached.resolver;
   }
@@ -558,6 +561,23 @@ export class PageContext {
     return e;
   }
 
+  private readonly presentation = new Map<string, Map<string, InputPresentation> | null>();
+
+  /** Effective presentation of an input. An input named in a refusal must
+   * remain reachable even if the local rule disagrees with the server. */
+  inputPresentation(id: string): InputPresentation | undefined {
+    if (!this.renderers.presentations.size) return;
+    const r = this.resolver;
+    const form = r?.formOf(id);
+    if (!r || !form) return;
+    if (!this.presentation.has(form)) {
+      this.presentation.set(form, present(this.renderers.presentations, r, form, this.typed));
+    }
+    const state = this.presentation.get(form)?.get(id);
+    if (state === "hidden" && this.formState(form).refused?.has(id)) return;
+    return state;
+  }
+
   /** Records what the user typed in input block id, and marks its form as having unsaved edits. */
   setTyped(id: string, v: unknown): void {
     this.typed.set(id, v);
@@ -573,6 +593,11 @@ export class PageContext {
       if (st.errors[id]) {
         const { [id]: _drop, ...rest } = st.errors;
         st.errors = rest;
+        this.update();
+      }
+      // Keep a field revealed by the server reachable throughout correction.
+      if (this.presentation.get(form)) {
+        this.presentation.delete(form);
         this.update();
       }
       this.host.dirty(this.dirtyId(form), true);
@@ -793,6 +818,7 @@ export class PageContext {
 
   /** Forgets what the user typed in form id, or in every form. */
   clearTyped(form?: string): void {
+    this.presentation.clear();
     if (form === undefined) {
       this.typed.clear();
       for (const f of this.forms.keys()) this.host.dirty(this.dirtyId(f), false);
@@ -801,6 +827,7 @@ export class PageContext {
     }
     for (const i of this.resolver?.formInputs(form) ?? []) this.typed.delete(i.block.id);
     this.formState(form).errors = {};
+    this.formState(form).refused?.clear();
     this.host.dirty(this.dirtyId(form), false);
   }
 
@@ -827,13 +854,23 @@ export class PageContext {
     if (st.timer) clearTimeout(st.timer);
     st.timer = undefined;
     const find = (id: string): Element | null => el?.querySelector(`[data-hy-input="${CSS.escape(id)}"]`) ?? null;
-    const errors = checkInputs(inputs, (i) => (this.typed.has(i.block.id) ? this.typed.get(i.block.id) : initialValue(i.props)), find);
+    const values = this.typedValues(form);
+    const active = inputs.flatMap((i) => {
+      const state = this.inputPresentation(i.block.id);
+      if (state === "hidden") {
+        // Keep the draft locally. Send the original value, never a hidden
+        // edit or a request to erase a stored value.
+        delete values[i.props.name];
+        return [];
+      }
+      return state === "required" ? [{ ...i, props: { ...i.props, required: true } }] : [i];
+    });
+    const errors = checkInputs(active, (i) => (this.typed.has(i.block.id) ? this.typed.get(i.block.id) : initialValue(i.props)), find);
     st.errors = errors;
     if (Object.keys(errors).length) {
       this.update();
       return;
     }
-    const values = this.typedValues(form);
     if (action.kind === "open") {
       this.openQuery(action, form, values);
       return;
@@ -878,6 +915,7 @@ export class PageContext {
   adoptTyped(from: PageContext): void {
     // Values typed under inspector edits may fit only the edited inputs.
     if (from.session.overlaid) return;
+    this.presentation.clear();
     this.typed = from.typed;
     this.forms = from.forms;
     this.ids = from.ids;
@@ -989,6 +1027,7 @@ export class PageContext {
       if (i) errors[i.block.id] = p.detail || p.code;
     }
     this.formState(form).errors = errors;
+    this.formState(form).refused = new Set(Object.keys(errors));
     this.update();
   }
 
