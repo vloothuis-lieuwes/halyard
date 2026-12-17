@@ -1709,6 +1709,67 @@ describe("<halyard-app> shell", () => {
     if (yes) expect(server.submits[0]).toMatchObject({ action: "tick", subject: "a", values: { task: "0" } });
   });
 
+  it.each([true, false])("waits for autosave before switching selection (stored %s)", async (stored) => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    server.pages["/list"]!.actions![0]!.region = "detail";
+    server.pages["/item/a"] = page("/item/a", form("Edit", [{ label: "Name", props: { name: "n" } }],
+      [{ id: "update", label: "Save", commit: "change", touches: ["n"] }]));
+    server.pages["/item/a"]!.markup![0]!.v = { n: "t1" };
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    server.answer = async () => {
+      await wait;
+      return stored ? { outcome: "stored" } : { outcome: "refused", refused: [{ code: "invalid", detail: "Invalid name" }] };
+    };
+    await mount((a) => (a.renderers = regionRenderers()));
+    const select = async (id: string) => {
+      app.querySelector<HTMLElement>(`[data-hy-id="${id}"] .hy-open`)!.click();
+      await settle(app);
+    };
+    await select("a");
+    const field = () => app.querySelector<HTMLInputElement>('[data-hy-region="detail"] form.hy-form input')!;
+    type(field(), "renamed");
+    field().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await select("b");
+    expect(server.submits).toHaveLength(1);
+    expect(server.fetched).not.toContain("/item/b");
+    release();
+    await settle(app);
+    expect(server.fetched.includes("/item/b")).toBe(stored);
+    if (!stored) expect(field().value).toBe("renamed");
+  });
+
+  it.each(["Cancel", "Discard", "Save", "Refuse"])("guards replacing a create form with %s", async (choice) => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    server.pages["/list"]!.actions![0]!.region = "detail";
+    server.pages["/item/a"] = page("/item/a", form("New task", [{ label: "Name", props: { name: "n" } }],
+      [{ id: "create", label: "Save", props: { "halyard.saveBeforeLeave": true } }]));
+    server.answer = async () => choice === "Refuse"
+      ? { outcome: "refused", refused: [{ code: "invalid", detail: "Invalid name" }] }
+      : { outcome: "stored" };
+    await mount((a) => (a.renderers = regionRenderers()));
+    const select = async (id: string) => {
+      app.querySelector<HTMLElement>(`[data-hy-id="${id}"] .hy-open`)!.click();
+      await settle(app);
+    };
+    const field = () => app.querySelector<HTMLInputElement>('[data-hy-region="detail"] form.hy-form input')!;
+    await select("a");
+    type(field(), "new task");
+    await select("b");
+    expect(server.fetched).not.toContain("/item/b");
+    const button = choice === "Refuse" ? "Save" : choice;
+    const buttons = [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-leave button")];
+    buttons.find((b) => b.textContent === button)!.click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-leave")).toBeNull();
+    if (button === "Save") expect(server.submits).toMatchObject([{ action: "create", values: { n: "new task" } }]);
+    else expect(server.submits).toHaveLength(0);
+    if (choice === "Cancel" || choice === "Refuse") {
+      expect(server.fetched).not.toContain("/item/b");
+      expect(field().value).toBe("new task");
+    } else expect(server.fetched).toContain("/item/b");
+  });
+
   it("keeps an independent draft when a selection changes another region with the same form IDs", async () => {
     server.pages["/list"]!.regions = [
       { id: "detail", type: "panes.inspector@1" },

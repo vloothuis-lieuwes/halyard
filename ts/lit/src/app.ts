@@ -496,6 +496,7 @@ export class HalyardAppElement extends LitElement {
   }
 
   private stop(): void {
+    this.leave = null;
     this.generation++;
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -809,10 +810,79 @@ export class HalyardAppElement extends LitElement {
     }
   }
 
+  private leaveRequest = 0;
+  private leave: { action: Action; save: () => void; discard: () => void } | null = null;
+
+  /** Offer only an explicit, unambiguous save. Re-check the navigation guard
+   * after the decision so a new edit elsewhere is never silently discarded. */
+  private mayLeave(contexts: PageContext[], retry: () => void, all = false): boolean {
+    if (this.leave) return false;
+    const token = ++this.leaveRequest;
+    const keeping = contexts.filter((ctx) => ctx.keeping);
+    if (keeping.length) {
+      void Promise.all(keeping.map((ctx) => ctx.savedChanges())).then((ok) => {
+        if (token === this.leaveRequest && ok.every(Boolean)) retry();
+      });
+      return false;
+    }
+    const dirty = contexts.flatMap((ctx) => [...ctx.forms.keys()]
+      .filter((form) => this.dirtyForms.has(ctx.dirtyId(form)))
+      .map((form) => ({ ctx, form })));
+    if (dirty.some(({ ctx, form }) => ctx.forms.get(form)?.busy)) return false;
+    const only = dirty.length === 1 && (!all || this.dirtyForms.size === 1) ? dirty[0] : undefined;
+    if (only) {
+      const { ctx, form } = only;
+      const candidates = ctx.resolver?.formActions(form).filter((a) =>
+        a.kind === "submit" && a.commit !== "change" && a.weight !== "danger" && a.props?.["halyard.saveBeforeLeave"] === true);
+      const action = candidates?.length === 1 ? candidates[0] : undefined;
+      if (action) {
+        const nav = this.nav;
+        const tracker = this.tracker;
+        const current = () => this.nav === nav && this.tracker === tracker && ctx.isCurrent();
+        this.leave = {
+          action,
+          save: () => {
+            if (current()) ctx.performForm(action, form, null, false, () => { if (current()) retry(); });
+          },
+          discard: () => {
+            if (!current()) return;
+            ctx.clearTyped(form);
+            retry();
+          },
+        };
+        this.requestUpdate();
+        return false;
+      }
+    }
+    return !(all ? this.dirtyForms.size : dirty.length) || window.confirm(msg("discardChanges"));
+  }
+
+  private leaveDialog() {
+    const pending = this.leave;
+    if (!pending) return nothing;
+    const choose = (run?: () => void): void => {
+      if (this.leave !== pending) return;
+      this.leave = null;
+      this.requestUpdate();
+      run?.();
+    };
+    return html`<dialog class="hy-dialog hy-leave" role="alertdialog" aria-label=${msg("saveChanges")} ${ref(openModal)}
+        @cancel=${(e: Event) => { e.preventDefault(); choose(); }}>
+      <h2>${msg("saveChanges")}</h2>
+      <div class="hy-buttons">
+        <button type="button" autofocus @click=${() => choose()}>${msg("cancel")}</button>
+        <button type="button" @click=${() => choose(pending.discard)}>${msg("discard")}</button>
+        <button type="button" class="hy-main" @click=${() => choose(pending.save)}>${t(pending.action.label)}</button>
+      </div>
+    </dialog>`;
+  }
+
   /** Asks before work in a form with unsaved edits is lost. */
-  private mayDiscard(): boolean {
-    if (this.dirtyForms.size === 0) return true;
-    if (!window.confirm(msg("discardChanges"))) return false;
+  private mayDiscard(retry: () => void): boolean {
+    const contexts = [...this.screens.values(), ...this.regionViews.values()].map((v) => v.ctx);
+    if (this.menu) contexts.push(this.menu.ctx);
+    if (!this.mayLeave(contexts, retry, true)) return false;
+    if (!this.dirtyForms.size) return true;
     this.dirtyForms.clear();
     for (const s of this.screens.values()) s.ctx.clearTyped();
     for (const v of this.regionViews.values()) v.ctx.clearTyped();
@@ -825,15 +895,14 @@ export class HalyardAppElement extends LitElement {
    * one of their forms has unsaved edits (spec 10.2.5). Without depth, every
    * page the region shows counts.
    */
-  private mayDropRegion(id: string, depth = -1): boolean {
+  private mayDropRegion(id: string, depth: number, retry: () => void): boolean {
     const views = [...this.regionViews.values()].filter((v) => {
       if (v.id !== id) return false;
       const d = this.tracker?.depthOf(id, v.ctx.session);
       return d !== null && d !== undefined && d >= depth;
     });
     const dirty = views.filter((v) => v.ctx.dirtyIds().some((x) => this.dirtyForms.has(x)));
-    if (dirty.length === 0) return true;
-    if (!window.confirm(msg("discardChanges"))) return false;
+    if (!this.mayLeave(views.map((v) => v.ctx), retry)) return false;
     for (const v of dirty) this.forget(v.ctx);
     return true;
   }
@@ -871,7 +940,7 @@ export class HalyardAppElement extends LitElement {
       const page = at >= 0 ? st.stack[at] : st.region.path;
       drop = page && samePage(page, to) ? null : at + 1;
     }
-    if (validPath(to) && st.shown !== to && drop !== null && !this.mayDropRegion(a.region, drop)) return true;
+    if (validPath(to) && st.shown !== to && drop !== null && !this.mayDropRegion(a.region, drop, () => this.openRegion(a, to, from, depth, opener))) return true;
     t.open({ ...a, to }, from, depth);
     // An update in place keeps the opener of the page.
     if (overlay && drop !== null) {
@@ -911,7 +980,7 @@ export class HalyardAppElement extends LitElement {
   /** Closes the page at depth in region id's stack and the pages above it, after asking when they have unsaved edits. */
   private closeRegionAt(id: string, depth: number): void {
     const n = this.tracker?.get(id)?.stack.length ?? 0;
-    if (depth < 0 || depth >= n || !this.mayDropRegion(id, depth)) return;
+    if (depth < 0 || depth >= n || !this.mayDropRegion(id, depth, () => this.closeByUser(id, depth))) return;
     this.tracker!.closeFrom(id, depth);
     this.syncRegions();
   }
@@ -926,8 +995,8 @@ export class HalyardAppElement extends LitElement {
     const res = regionNavigate(rule, nav.stack, n);
     if (n.to && !validPath(n.to)) return;
     const close = res.close && depth >= 0;
-    if (close && !this.mayDropRegion(id, depth)) return;
-    if (n.to && !this.mayDiscard()) return;
+    if (close && !n.to && !this.mayDropRegion(id, depth, () => this.regionNav(id, session, n))) return;
+    if (n.to && !this.mayDiscard(() => this.regionNav(id, session, n))) return;
     if (close) this.tracker!.closeFrom(id, depth);
     if (n.to) {
       if (rule === "push" || n.intent === "task") nav.apply(n.intent ? { to: n.to, intent: n.intent } : { to: n.to });
@@ -1097,7 +1166,7 @@ export class HalyardAppElement extends LitElement {
 
   /** Starts a new stack at path, as a menu entry does (spec 10.6). */
   private resetTo(path: string): void {
-    if (!this.nav || !validPath(path) || !this.mayDiscard()) return;
+    if (!this.nav || !validPath(path) || !this.mayDiscard(() => this.resetTo(path))) return;
     const cur = this.nav.current;
     // Choosing the screen that is already the only one fetches it again instead of adding history.
     if (cur && this.nav.stack.length === 1 && cur.path === path) {
@@ -2166,7 +2235,7 @@ export class HalyardAppElement extends LitElement {
   /** Opens a found item as a drill from the current screen (spec 10.5). */
   private drillTo(path: string): void {
     const nav = this.nav;
-    if (!nav || !validPath(path) || !this.mayDiscard()) return;
+    if (!nav || !validPath(path) || !this.mayDiscard(() => this.drillTo(path))) return;
     if (nav.current) this.navigate({ to: path }, nav.current.key);
     else nav.reset(path);
   }
@@ -2570,6 +2639,7 @@ export class HalyardAppElement extends LitElement {
           </div>`
         : nothing}
       ${tabs ? this.tabBar(tabs, covered) : nothing}
+      ${this.leaveDialog()}
       ${base ? this.dialogs(base.ctx, base.entry.key) : nothing}
       ${task ? this.dialogs(task.ctx, task.entry.key) : nothing}
       ${[...this.regionViews.entries()].map(([k, v]) => this.dialogs(v.ctx, k))}

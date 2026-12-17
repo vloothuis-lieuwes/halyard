@@ -206,6 +206,21 @@ that closes the connection, so every navigation opens a new TCP and TLS
 connection, and each open tab holds one of the browser's few connections
 to the origin.
 
+### Saving before leaving a form
+
+On a submit button that stores a form, set
+`props: { "halyard.saveBeforeLeave": true }` to offer that button alongside
+Discard and Cancel when a region is replaced or closed, or when leaving
+through the shell menu or search. The client uses the button's label,
+validation, confirmation and submit path. Return a plain stored outcome to
+continue to the requested destination. A server navigation takes precedence.
+Refusals and warnings stop the pending transition.
+
+The client only offers a save for one affected dirty form with one marked
+non-danger button. Otherwise the ordinary discard confirmation applies.
+Changes already submitted by autosave finish before the switch. Closing a
+browser tab still uses the browser's own unload warning.
+
 ## Example
 
 The example uses the shared demo server `go/cmd/halyard-demo`. Its types
