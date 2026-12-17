@@ -23,3 +23,24 @@ body {
   background: var(--hy-danger-soft);
   color: var(--hy-danger);
 }
+
+.areas-demo.embedded { max-width: 520px; margin-inline: auto; }
+.areas-demo .hy-blocks:has(> [data-hy-id="tasks-list"]) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+}
+.areas-demo .hy-blocks:has(> [data-hy-id="tasks-list"]) > .hy-row {
+  grid-column: span 12;
+  min-width: 0;
+  background: var(--hy-surface);
+  border: 1px solid var(--hy-border);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.areas-demo .hy-blocks:has(> [data-hy-id="tasks-list"]):not(:has(hy-area[data-drill])) > [data-hy-id$="-list"] { grid-column: span 5; }
+.areas-demo .hy-blocks:has(> [data-hy-id="tasks-list"]):not(:has(hy-area[data-drill])) > [data-hy-id$="-detail"] { grid-column: span 7; }
+.areas-demo .hy-screen { max-width: 90rem; }
+.areas-demo .hy-blocks:has(> [data-hy-id="tasks-list"]) { border: none; background: transparent; }
+.areas-demo .hy-row:has(> .hy-content > hy-area) { align-items: flex-start; }
+.areas-demo .hy-area-open { width: 100%; }

@@ -1,3 +1,4 @@
+import { areaView, type Area } from "./area.js";
 import { localeOf, msg, setLocale, startLocale, type Locale } from "./i18n.js";
 import { leave } from "./leaving.js";
 import {
@@ -330,6 +331,21 @@ export class HalyardAppElement extends LitElement {
     stored: () => this.reloadStaticRegions(),
   };
   private readonly host: ScreenHost = this.withFiles({
+    area: (ctx, b) => {
+      if (this.visible()[0] !== ctx.key) return;
+      const slot = this.areas.get(b.id);
+      if (!slot || slot.area.type !== b.type) return;
+      const { r, area } = slot;
+      const page = this.paneContext(r);
+      return areaView({
+        id: r.id, area, narrow: this.narrow, label: this.sheetLabel(r, page),
+        selected: r.depth > 0, current: this.activeArea === r.id, hasPage: !!r.shown,
+        pane: () => this.regionPane(r, page),
+        activate: () => { this.activeArea = r.id; },
+        update: () => this.requestUpdate(),
+        back: () => this.closeByUser(r.id),
+      });
+    },
     ...this.services,
     navigate: (n, from, warnings, choice) => this.navigate(n, from, warnings, choice),
     openCreate: (from, id, path) => this.openCreate(from, id, path),
@@ -514,6 +530,9 @@ export class HalyardAppElement extends LitElement {
     this.regionViews.clear();
     this.closeMenu();
     this.heldMenu = null;
+    this.activeArea = undefined;
+    this.initialScreen = undefined;
+    this.areas.clear();
     this.followed = false;
     this.anchor = null;
     this.reported.clear();
@@ -941,16 +960,20 @@ export class HalyardAppElement extends LitElement {
       drop = page && samePage(page, to) ? null : at + 1;
     }
     if (validPath(to) && st.shown !== to && drop !== null && !this.mayDropRegion(a.region, drop, () => this.openRegion(a, to, from, depth, opener))) return true;
+    if (this.inArea(a.region)) {
+      this.activeArea = a.region;
+      this.requestUpdate();
+    }
     t.open({ ...a, to }, from, depth);
     // An update in place keeps the opener of the page.
-    if (overlay && drop !== null) {
+    if ((overlay || this.inArea(a.region)) && drop !== null) {
       const top = t.get(a.region)!.stack.length - 1;
       const ops = (this.openers.get(a.region) ?? []).slice(0, Math.max(top, 0));
       if (top >= 0) ops[top] = opener ?? null;
       this.openers.set(a.region, ops);
     }
     // In a narrow window, a page the user opens in a region drawn as a sheet shows the sheet.
-    if (this.narrow && this.narrowForm(st.region.type) === "sheet" && !overlay && !this.sheet) {
+    if (!this.inArea(a.region) && this.narrow && this.narrowForm(st.region.type) === "sheet" && !overlay && !this.sheet) {
       const back = this.activation?.el ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       this.openSheet(a.region, back);
     }
@@ -1237,7 +1260,45 @@ export class HalyardAppElement extends LitElement {
     if (!t) return;
     t.follow(page, this.shell, (r) => this.drawsRegion(r));
     if (page) this.followed = true;
+    if (page && this.initialScreen !== this.visible()[0]) {
+      this.initialScreen = this.visible()[0];
+      this.bindAreas(page);
+      if (this.areas.size) this.requestUpdate();
+      for (const { r, area } of this.areas.values()) {
+        if (!area.initialAction || r.depth) continue;
+        const a = page.actions?.find((x) => x.id === area.initialAction);
+        if (a?.kind === "open" && a.region === r.id && a.scope.level === "page" && a.to && validPath(a.to) && !a.to.includes("{")) {
+          this.activeArea = r.id;
+          t.open(a, null);
+          break;
+        }
+      }
+    }
     this.syncRegions();
+  }
+
+  private activeArea?: string;
+  private initialScreen?: string;
+  private readonly areas = new Map<string, { r: PaneRegion; area: Area }>();
+
+  private inArea(id: string): boolean {
+    return [...this.areas.values()].some((slot) => slot.r.id === id);
+  }
+
+  private bindAreas(page?: Page | null): void {
+    this.areas.clear();
+    if (!page) return;
+    for (const r of this.paneRegions()) {
+      const o = this.renderers.regionOptions(r.type);
+      if (o?.placement !== "trailing" || !o.area) continue;
+      const area = o.area(r.id, r.props);
+      if (!area || !page.blocks.some((b) => b.id === area.block && b.type === area.type)) continue;
+      if (this.areas.has(area.block)) {
+        console.warn("halyard: two regions requested the same area block");
+        continue;
+      }
+      this.areas.set(area.block, { r, area });
+    }
   }
 
   private drawsRegion(r: Region): boolean {
@@ -1399,7 +1460,7 @@ export class HalyardAppElement extends LitElement {
   private placed(placement: RegionPlacement): { r: PaneRegion; ctx: PageContext | null }[] {
     const out: { r: PaneRegion; ctx: PageContext | null }[] = [];
     for (const r of this.paneRegions()) {
-      if (this.renderers.regionOptions(r.type)?.placement !== placement) continue;
+      if (this.renderers.regionOptions(r.type)?.placement !== placement || this.inArea(r.id)) continue;
       if (placement === "overlay" && !r.depth) continue;
       const ctx = this.paneContext(r);
       if (!ctx && placement !== "leading") continue;
@@ -2605,6 +2666,7 @@ export class HalyardAppElement extends LitElement {
     const base = baseKey ? this.screens.get(baseKey) : undefined;
     const task = taskKey ? this.screens.get(taskKey) : undefined;
     const baseIsTask = base?.entry.intent === "task";
+    this.bindAreas(base?.ctx.session.page);
     const narrow = this.narrow;
     // A narrow window draws trailing regions as sheets, one at a time (spec 10, on a phone).
     const trailing = narrow ? [] : this.placed("trailing");
