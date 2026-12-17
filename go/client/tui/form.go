@@ -522,7 +522,7 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 			if fd.in.Type == "relation" && len(fd.rel) > 0 {
 				c := fd.rel[min(fd.relCur, len(fd.rel)-1)]
 				fd.relID, fd.relLabel = c.Value, c.Label
-				fd.rel, fd.relQuery = nil, ""
+				fd.rel, fd.relQuery, fd.relCur = nil, "", 0
 				fd.relSeq++
 				fd.text.SetValue("")
 				return false, nil
@@ -588,11 +588,15 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 			return false, nil
 		case "relation":
 			switch k.String() {
-			case "up":
-				fd.relCur = max(0, fd.relCur-1)
-				return false, nil
-			case "down":
-				fd.relCur = min(len(fd.rel)-1, fd.relCur+1)
+			case "up", "down", "pgup", "pgdown":
+				step := 1
+				if k.String() == "pgup" || k.String() == "pgdown" {
+					step = maxRelationChoices
+				}
+				if k.String() == "up" || k.String() == "pgup" {
+					step = -step
+				}
+				fd.relCur = max(0, min(len(fd.rel)-1, fd.relCur+step))
 				return false, nil
 			}
 		}
@@ -604,6 +608,7 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 		fd.text, cmd = fd.text.Update(msg)
 		if q := fd.text.Value(); q != fd.relQuery {
 			fd.relQuery = q
+			fd.rel, fd.relCur = nil, 0
 			fd.relSeq++
 			return false, tea.Batch(cmd, m.fetchRelation(fd, q, fd.relSeq))
 		}
@@ -900,9 +905,17 @@ func (f *form) view(width, height int) string {
 				cur = Styles.Selected.Render(fd.relLabel)
 			}
 			sb.WriteString("  " + cur + "\n  " + fd.text.View() + "\n")
-			for j, c := range fd.rel {
+			first := fd.relCur / maxRelationChoices * maxRelationChoices
+			if len(fd.rel) > maxRelationChoices {
+				fmt.Fprintf(&sb, "  %d / %d\n", fd.relCur+1, len(fd.rel))
+			}
+			for j := first; j < min(first+maxRelationChoices, len(fd.rel)); j++ {
+				c := fd.rel[j]
 				line := "    " + c.Label
 				if j == fd.relCur {
+					if i == f.focus {
+						focusLine = strings.Count(sb.String(), "\n")
+					}
 					line = Styles.Marker.Render("  › ") + Styles.Selected.Render(c.Label)
 				}
 				sb.WriteString(line + "\n")

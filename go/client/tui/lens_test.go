@@ -663,6 +663,38 @@ func TestRelationInput(t *testing.T) {
 	}
 }
 
+func TestRelationInputPaging(t *testing.T) {
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("to", "Project", halyard.Props{"name": "to", "input": "relation", "source": "/_choices/project"}))
+	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Link", Start: "to", End: "to"}}
+	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p,
+		"/_choices/project": testPage("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
+	choices := s.pages["/_choices/project"]
+	for n := 3; n <= 14; n++ {
+		choices.Blocks = append(choices.Blocks, entry(fmt.Sprintf("PRJ-%d", n), fmt.Sprintf("Project %d", n)))
+	}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Project")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("g")
+	h.until("Gemini")
+	h.key("pgdown")
+	h.until("Project 13")
+	h.key("pgup")
+	h.until("Gemini")
+	h.key("pgdown")
+	h.key("down")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("enter") // submit
+	h.until("Link: done.")
+	if got := s.lastSubmit(); got.Values["to"] != "PRJ-14" {
+		t.Fatalf("values %v", got.Values)
+	}
+}
+
 func TestFileInputUploads(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "a.txt")
