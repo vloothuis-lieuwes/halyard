@@ -440,6 +440,10 @@ export class PageContext {
     return (this.busy.get(subject) ?? 0) > 0;
   }
 
+  isCurrent(): boolean {
+    return this.host.isCurrent(this.key);
+  }
+
   /** The path of the current screen, for active menu entries. */
   current(): string {
     return this.host.current();
@@ -611,7 +615,7 @@ export class PageContext {
   }
 
   /** The key of form id in the app's set of forms with unsaved edits. */
-  private dirtyId(form: string): string {
+  dirtyId(form: string): string {
     return `${this.key}\u0000${form}`;
   }
 
@@ -689,7 +693,17 @@ export class PageContext {
     }
     const perf: Performance = { subject: form, values: res.values };
     if (st.read) perf.read = st.read;
-    void this.sendChange(a, form, id, perf, this.typed.get(id));
+    const sent = this.sendChange(a, form, id, perf, this.typed.get(id));
+    this.changes.add(sent);
+    void sent.finally(() => this.changes.delete(sent));
+  }
+
+  private readonly changes = new Set<Promise<void>>();
+
+  /** Wait for already submitted changes. Do not leave after a refusal or a new edit. */
+  async savedChanges(): Promise<boolean> {
+    await Promise.all(this.changes);
+    return this.isCurrent() && !this.keeping && ![...this.auto.values()].some((state) => state.edited || state.status === "error");
   }
 
   /** Sends one change of an autosave action and shows what came of it at its input (spec 6.5.4). */
@@ -817,7 +831,7 @@ export class PageContext {
    * form as subject. el is the form element, for uploads and relation
    * inputs; absent, the form's drawn element.
    */
-  performForm(action: Action, form: string, el?: HTMLFormElement | null, confirmed = false): void {
+  performForm(action: Action, form: string, el?: HTMLFormElement | null, confirmed = false, afterStore?: () => void): void {
     const r = this.resolver;
     const inputs = r?.formInputs(form);
     if (!r || !inputs || actionForm(action) !== form || !r.formActions(form).includes(action)) return;
@@ -838,7 +852,7 @@ export class PageContext {
       this.openQuery(action, form, values);
       return;
     }
-    if (!confirmed && this.askConfirm(action, () => this.performForm(action, form, el, true))) return;
+    if (!confirmed && this.askConfirm(action, () => this.performForm(action, form, el, true, afterStore))) return;
     const res = r.formValues(form, values);
     if (!res.ok) {
       this.fail(res.reason === "required" ? msg("fillRequired") : msg("notAvailableAction"));
@@ -856,7 +870,11 @@ export class PageContext {
         this.update();
       }
     }, SAVING_MS);
-    void this.send(action, perf, form);
+    void this.send(action, perf, form).then((out) => {
+      if (!afterStore || out?.outcome !== "stored" || !this.host.isCurrent(this.key)) return;
+      const nav = outcomeNav(out);
+      if (!nav.to && !nav.dismiss && !problemList(out.warnings).length) afterStore();
+    });
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
