@@ -11,7 +11,7 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
-// maxRelationChoices is the most choices a relation input shows.
+// maxRelationChoices is the most choices a relation input shows at once.
 const maxRelationChoices = 12
 
 type relationMsg struct {
@@ -34,9 +34,6 @@ func (m *model) fetchRelation(fd *field, q string, seq int) tea.Cmd {
 		}
 		var cs []choice
 		for i := range p.Blocks {
-			if len(cs) == maxRelationChoices {
-				break
-			}
 			b := &p.Blocks[i]
 			// A block without a label is not offered (spec 3, 6.5.2).
 			if b.Label == "" {
