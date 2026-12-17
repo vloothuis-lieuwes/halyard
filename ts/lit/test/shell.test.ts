@@ -1770,6 +1770,51 @@ describe("<halyard-app> shell", () => {
     } else expect(server.fetched).toContain("/item/b");
   });
 
+  it("restores the default region page after closing the selected item", async () => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1", path: "/summary" }];
+    server.pages["/summary"] = page("/summary", { title: "Team summary", blocks: [{ id: "count", type: "halyard.entry@1", label: "Three overdue" }] });
+    server.pages["/list"]!.actions![0]!.region = "detail";
+    await mount((a) => (a.renderers = regionRenderers()));
+    const detail = () => app.querySelector<HTMLElement>('[data-hy-region="detail"]')!;
+    expect(detail().textContent).toContain("Three overdue");
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    expect(detail().textContent).toContain("Item A");
+    detail().querySelector<HTMLButtonElement>(".hy-close")!.click();
+    await settle(app);
+    expect(detail().textContent).toContain("Three overdue");
+  });
+
+  it.each(["drag", "menu"])("targets only the allowed card group by %s", async (via) => {
+    server.pages["/list"] = page("/list", {
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A", class: "card" },
+        { id: "b", type: "halyard.entry@1", label: "B" },
+      ],
+      markup: [
+        { id: "first", kind: "halyard.section@1", label: "First", start: "a", end: "a" },
+        { id: "second", kind: "halyard.section@1", label: "Second", start: "b", end: "b" },
+      ],
+      classes: { card: { actions: [], drop: ["second"] } },
+      actions: [{ id: "join", kind: "submit", label: "Join", scope: { level: "gesture", gesture: "drop", target: { kind: "halyard.section@1" } } }],
+    });
+    await mount();
+    const item = (id: string) => app.querySelector<HTMLElement>(`[data-hy-id="${id}"]`)!;
+    if (via === "drag") {
+      item("a").dispatchEvent(new Event("dragstart", { bubbles: true }));
+      await settle(app);
+      expect(item("first").classList.contains("hy-drop-target")).toBe(false);
+      expect(item("second").classList.contains("hy-drop-target")).toBe(true);
+      item("second").dispatchEvent(new Event("drop", { bubbles: true }));
+    } else {
+      const targets = item("a").querySelectorAll<HTMLButtonElement>('.hy-menu-group[aria-label="Join"] button');
+      expect([...targets].map((b) => b.textContent?.trim())).toEqual(["Second"]);
+      targets[0]!.click();
+    }
+    await settle(app);
+    expect(server.submits).toMatchObject([{ action: "join", subject: "a", target: "second" }]);
+  });
+
   it("keeps an independent draft when a selection changes another region with the same form IDs", async () => {
     server.pages["/list"]!.regions = [
       { id: "detail", type: "panes.inspector@1" },
@@ -2217,6 +2262,24 @@ describe("<halyard-app> shell", () => {
       await settle(app);
       expect(app.querySelector(".hy-menu-view")).toBeNull();
       expect(document.activeElement).toBe(app.querySelector(".hy-header .hy-menu-button"));
+    });
+
+    it("offers a default region page without opening it on arrival", async () => {
+      server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1", path: "/summary" }];
+      server.pages["/summary"] = page("/summary", { title: "Team summary", blocks: [{ id: "count", type: "halyard.entry@1", label: "Three overdue" }] });
+      server.pages["/list"]!.actions![0]!.region = "detail";
+      await mount((a) => (a.renderers = regionRenderers()));
+      expect(app.querySelector(".hy-sheet")).toBeNull();
+      const summary = app.querySelector<HTMLButtonElement>('.hy-sheet-open[data-hy-for="detail"]')!;
+      expect(summary.textContent?.trim()).toBe("Team summary");
+      summary.click();
+      await settle(app);
+      expect(app.querySelector(".hy-sheet")?.textContent).toContain("Three overdue");
+      app.querySelector<HTMLButtonElement>(".hy-sheet-close")!.click();
+      await settle(app);
+      app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+      await settle(app);
+      expect(app.querySelector(".hy-sheet")?.textContent).toContain("Item A");
     });
 
     it("shows a trailing region as a modal sheet behind a header button, and gives focus back when it closes", async () => {
