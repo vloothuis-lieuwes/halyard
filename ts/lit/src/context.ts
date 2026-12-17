@@ -578,7 +578,11 @@ export class PageContext {
       this.presentation.set(form, present(this.renderers.presentations, r, form, this.typed));
     }
     const state = this.presentation.get(form)?.get(id);
-    if (state === "hidden" && this.formState(form).refused?.has(id)) return;
+    if (state === "hidden") {
+      if (this.formState(form).refused?.has(id)) return;
+      // Never hide a pending autosave, an unsent edit or a refused change.
+      if (r.autosaveAction(form) && (this.typed.has(id) || this.auto.get(id)?.status === "error")) return;
+    }
     return state;
   }
 
@@ -656,6 +660,8 @@ export class PageContext {
 
   /** Marks autosave form id as having unsaved edits while an input has a draft that is not kept, or failed. */
   private autoDirty(form: string): void {
+    // A draft may have been dropped, accepted or superseded by a frame.
+    this.presentation.delete(form);
     const on = (this.resolver?.formInputs(form) ?? []).some((i) => {
       const st = this.auto.get(i.block.id);
       return this.typed.has(i.block.id) && (!st || st.edited || st.status === "error");
@@ -699,7 +705,8 @@ export class PageContext {
     if (!input) return;
     const fs = this.formState(form);
     const find = (x: string): Element | null => el?.querySelector(`[data-hy-input="${CSS.escape(x)}"]`) ?? null;
-    const local = checkInputs([input], () => this.typed.get(id), find)[id];
+    const active = this.inputPresentation(id) === "required" ? { ...input, props: { ...input.props, required: true } } : input;
+    const local = checkInputs([active], () => this.typed.get(id), find)[id];
     const res = local ? null : r.changeSubmit(a, form, input.props.name, this.typed.get(id), st.pending.length ? st.pending.at(-1) : undefined);
     if (!res || !res.ok) {
       if (res?.reason === "unchanged" && !st.pending.length) {
