@@ -23,7 +23,7 @@ export function present(
   const inputs = resolver.formInputs(form);
   if (!inputs) return null;
   const actions = resolver.formActions(form);
-  if (actions.some((a) => a.kind !== "submit" || a.commit === "change")) return null;
+  if (actions.some((a) => a.kind !== "submit")) return null;
   for (const action of actions) {
     for (const [key, fn] of rules) {
       if (!action.props || !Object.hasOwn(action.props, key)) continue;

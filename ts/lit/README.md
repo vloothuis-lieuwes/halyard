@@ -263,7 +263,10 @@ in action and registration order wins. A hidden input stays mounted and
 keeps its draft while the form is open. Submitting uses the original value
 for that input. An input named in a server refusal becomes visible for
 correction. A rule cannot hide a statically required field or require a
-read-only field. Query and autosave forms keep their core behavior.
+read-only field. Query forms keep their core behavior. On an autosave form,
+the client checks additional requirements only on the edited input. Inputs
+with pending changes or errors stay visible until resolved. A visibility
+change alone never submits a value.
 
 The server must provide a usable complete form and check all submitted
 values. Clients without the extension, or with a failing extension, show

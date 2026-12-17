@@ -110,6 +110,44 @@ describe("autosave forms (spec 6.5.4)", () => {
     vi.unstubAllGlobals();
   });
 
+  async function conditional() {
+    app.remove();
+    server.page.actions![0]!.props = { "example.delivery": true };
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers().formPresentation("example.delivery", (_, values) =>
+      new Map([["note", values.get("title") === "Deliver" ? "required" : "hidden"]]));
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+  }
+
+  it("reacts to an autosave draft and restores visibility on Escape without a write", async () => {
+    await conditional();
+    expect(input("note").closest("[hidden]")).not.toBeNull();
+    type(input("title"), "Deliver");
+    await settle(app);
+    expect(input("note").closest("[hidden]")).toBeNull();
+    key(input("title"), "Escape");
+    await settle(app);
+    expect(input("note").closest("[hidden]")).not.toBeNull();
+    expect(server.submits).toHaveLength(0);
+  });
+
+  it("keeps an invalid autosave reachable when the rule would hide it", async () => {
+    await conditional();
+    type(input("title"), "Deliver");
+    await settle(app);
+    type(input("note"), "");
+    leave(input("note"));
+    await settle(app);
+    expect(input("note").closest(".hy-input")?.querySelector(".hy-error")).not.toBeNull();
+    type(input("title"), "Later");
+    await settle(app);
+    expect(input("note").closest("[hidden]")).toBeNull();
+    expect(server.submits).toHaveLength(0);
+  });
+
   it("draws no button for the autosave action, and keeps the form's other actions", () => {
     const buttons = [...app.querySelectorAll(".hy-form .hy-buttons button")].map((b) => b.textContent?.trim());
     expect(buttons).toEqual(["Delete"]);
