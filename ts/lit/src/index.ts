@@ -17,3 +17,5 @@ export { msg, setLocale, getLocale, localeOf, startLocale, formatNumber, formatR
 export type { Locale, MessageId } from "./i18n.js";
 export type { ActionRow, DecorRow, FieldRow, Finding, ViewRef, Inspection, PageInfo, Place, PropRow, Rendering, ReportedProblem, Selected, TreeRef, ViewHealth } from "./inspect.js";
 export type { FormPresentation, InputPresentation } from "./presentation.js";
+
+export type { Area } from "./area.js";

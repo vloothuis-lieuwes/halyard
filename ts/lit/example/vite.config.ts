@@ -1,3 +1,4 @@
+import { areasPlugin } from "./areas.js";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
@@ -41,7 +42,7 @@ export default defineConfig({
       { find: /^@sourcehaven\/halyard-lit$/, replacement: src("index.ts") },
     ],
   },
-  plugins: [csp()],
+  plugins: [csp(), areasPlugin()],
   server: {
     host: "localhost",
     port: 5173,

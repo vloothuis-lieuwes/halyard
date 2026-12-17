@@ -300,6 +300,11 @@ export function fieldLine(ctx: PageContext, id: string, f: baseline.Field): Temp
 }
 
 function drawBlock(ctx: PageContext, b: Block): View {
+  const area = ctx.area(b);
+  if (area !== undefined) {
+    ctx.drawnAs.set(b.id, "view");
+    return area;
+  }
   const r = ctx.renderers;
   const name = b.type;
   const draw = r.draws("block", name) ? r.views.block.get(name) : undefined;

@@ -1815,6 +1815,119 @@ describe("<halyard-app> shell", () => {
     expect(server.submits).toMatchObject([{ action: "join", subject: "a", target: "second" }]);
   });
 
+  describe("responsive areas", () => {
+    let resize: (width: number) => void;
+
+    async function planner(direct = false, two = false) {
+      const listeners: ((width: number) => void)[] = [];
+      resize = (width) => listeners.forEach((f) => f(width));
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(private callback: (entries: unknown[]) => void) {}
+        observe(el: Element) {
+          if (el.classList.contains("hy-blocks")) listeners.push((width) => this.callback([{ contentRect: { width } }]));
+        }
+        disconnect() {}
+      });
+      const p = server.pages["/list"]!;
+      p.blocks.push({ id: "slot", type: "halyard.entry@1", label: "Detail" });
+      p.regions = [{ id: "tasks-detail", type: "panes.dock@1", path: "/summary" }];
+      p.actions![0]!.region = "tasks-detail";
+      if (two) {
+        p.blocks.push({ id: "risk-slot", type: "halyard.entry@1", label: "Risk" });
+        p.regions.push({ id: "risks-detail", type: "panes.dock@1" });
+        p.actions!.push({ id: "risk", kind: "open", to: "/risk", region: "risks-detail", scope: { level: "page" }, label: "View risk" });
+        server.pages["/risk"] = page("/risk", { title: "Risk", blocks: [{ id: "expiry", type: "halyard.entry@1", label: "Expiry" }] });
+      }
+      p.actions!.push({ id: "selected", kind: "open", to: "/item/a", region: "tasks-detail", scope: { level: "page" }, label: "Selected task" });
+      server.pages["/summary"] = page("/summary", { title: "Workload", blocks: [{ id: "count", type: "halyard.entry@1", label: "Three overdue" }] });
+      server.pages["/item/a"] = page("/item/a", { title: "Item A", ...form("Edit", [{ label: "Name", props: { name: "n" } }],
+        [{ id: "save", label: "Save", props: { "halyard.saveBeforeLeave": true } }]) });
+      await mount((a) => (a.renderers = regionRenderers().region("panes.dock@1", {
+        placement: "trailing", rule: "push", transient: true, area: (id) => ({
+          block: id === "tasks-detail" ? "slot" : "risk-slot", type: "halyard.entry@1", drill: (width) => width < 840, initialAction: direct ? "selected" : undefined,
+        }),
+      })));
+    }
+
+    const slot = () => app.querySelector<HTMLElement>("hy-area")!;
+    const select = () => app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    const field = () => slot().querySelector<HTMLInputElement>("input")!;
+
+    it("reflows a live edit without fetching or submitting it again", async () => {
+      await planner();
+      expect(slot().textContent).toContain("Three overdue");
+      expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+      select();
+      await settle(app);
+      type(field(), "draft");
+      for (let n = 0; n < 20; n++) {
+        resize(n % 2 ? 840 : 839);
+        await app.updateComplete;
+        expect(!!slot().querySelector("dialog")).toBe(!(n % 2));
+        expect(field().value).toBe("draft");
+      }
+      expect(server.fetched.filter((p) => p === "/item/a")).toHaveLength(1);
+      expect(server.submits).toHaveLength(0);
+    });
+
+    it("does not drill into a default, and guards Back on a selected task", async () => {
+      await planner();
+      resize(420);
+      await settle(app);
+      expect(slot().querySelector("dialog")).toBeNull();
+      slot().querySelector<HTMLButtonElement>(".hy-area-open")!.click();
+      await settle(app);
+      expect(slot().querySelector("dialog")?.textContent).toContain("Three overdue");
+      slot().querySelector<HTMLButtonElement>(".hy-sheet-header button")!.click();
+      await settle(app);
+      select();
+      await settle(app);
+      type(field(), "draft");
+      slot().querySelector<HTMLButtonElement>(".hy-sheet-header button")!.click();
+      await settle(app);
+      app.querySelector<HTMLButtonElement>(".hy-leave button")!.click();
+      await settle(app);
+      expect(field().value).toBe("draft");
+      slot().querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+      await settle(app);
+      app.querySelectorAll<HTMLButtonElement>(".hy-leave button")[1]!.click();
+      await settle(app);
+      expect(slot().querySelector("dialog")).toBeNull();
+      expect(slot().textContent).toContain("Workload");
+    });
+
+    it("shows only the focused detail when two selected regions become narrow", async () => {
+      await planner(false, true);
+      select();
+      await settle(app);
+      const risk = [...app.querySelectorAll<HTMLElement>("button,a")].find((b) => b.textContent?.trim() === "View risk");
+      risk!.click();
+      await settle(app);
+      expect(app.querySelector('[data-hy-area="risks-detail"]')?.textContent).toContain("Expiry");
+      field().focus();
+      resize(420);
+      await settle(app);
+      expect(app.querySelectorAll("dialog.hy-area-detail")).toHaveLength(1);
+      expect(slot().querySelector("dialog")?.textContent).toContain("Item A");
+      slot().querySelector<HTMLButtonElement>(".hy-sheet-header button")!.click();
+      await settle(app);
+      app.querySelector<HTMLButtonElement>('[data-hy-area="risks-detail"] .hy-area-open')!.click();
+      await settle(app);
+      expect(app.querySelector("dialog.hy-area-detail")?.textContent).toContain("Expiry");
+    });
+
+    it("opens a direct selection once, without re-opening it on Back", async () => {
+      await planner(true);
+      resize(390);
+      await settle(app);
+      expect(slot().querySelector("dialog")?.textContent).toContain("Item A");
+      slot().querySelector<HTMLButtonElement>(".hy-sheet-header button")!.click();
+      await settle(app);
+      expect(slot().querySelector("dialog")).toBeNull();
+      expect(server.fetched.filter((p) => p === "/item/a")).toHaveLength(1);
+    });
+  });
+
   it("keeps an independent draft when a selection changes another region with the same form IDs", async () => {
     server.pages["/list"]!.regions = [
       { id: "detail", type: "panes.inspector@1" },

@@ -63,6 +63,7 @@ export type OpenMode = "drill" | "replace" | "reset";
 
 /** What a page context needs from the app. */
 export interface ScreenHost {
+  area?(ctx: PageContext, block: Block): import("./renderers.js").View | undefined;
   /** Applies navigation from the screen key. `warnings` go to the screen that becomes current when key leaves. */
   navigate(n: Nav, from: string, warnings?: Problem[], choice?: Choice): void;
   isCurrent(key: string): boolean;
@@ -164,6 +165,10 @@ export interface TargetRequest {
 
 /** What the views of one screen share: the session, the resolver, the registry and open requests. */
 export class PageContext {
+  area(block: Block) {
+    return this.host.area?.(this, block);
+  }
+
   /** The label of a relation input's value the user picked or created, per input block id (spec 6.5.2). */
   relationLabels = new Map<string, string>();
   /** What the user typed, per input block id, until the form is submitted or the page closes (spec 6.5). */

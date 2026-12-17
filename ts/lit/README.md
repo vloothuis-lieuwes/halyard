@@ -269,3 +269,54 @@ The server must provide a usable complete form and check all submitted
 values. Clients without the extension, or with a failing extension, show
 that complete form. Never use presentation rules for permissions, deletion
 or server validation. Treat the configuration as data, never executable code.
+
+## Responsive regions
+
+A vocabulary can place a trailing region at a dedicated block in the main
+screen. Use an area block outside forms, with no row actions of its own.
+The block must be drawn by the layout. Choose a stable, screen-unique
+region ID for each instance, including instances of a reusable group.
+
+```ts
+renderers.region("areas.panel@1", {
+  placement: "trailing", rule: "push", transient: true,
+  area: (id) => ({
+    type: "areas.slot@1", block: id,
+    drill: (available) => available < 840,
+  }),
+});
+```
+
+The example binds the block with the same ID as the region. The vocabulary
+can instead decode the region props to choose a slot and size policy.
+The client measures the nearest placed list, block list or ancestor with
+`data-hy-area-group`, in CSS pixels. Give that group a width independent
+of its children. The area has `data-drill` when it uses a full-screen
+detail and `data-empty` when there is no page. A layout can reclaim space
+for the list in either case. A missing slot falls back to the trailing
+region. Without ResizeObserver the shell's narrow state supplies the default.
+
+A region's optional path supplies its default content. In drill mode a
+button opens that content on demand. Its session still loads normally.
+An open action targeting the region selects a detail. Back closes the
+selection with the normal save guard. Changing width keeps the session.
+If several selected areas shrink together the active one opens and the
+others remain accessible by button. The optional `initialAction` names a
+page-level open action for a direct selection when entering a screen.
+Only one selection is initialized. Its action must have a concrete path
+and target the same region. The application owns the shareable URL.
+
+### Try the examples
+
+Run `npm run example:build` then `npm run example:preview`. The examples
+use fixtures in the preview server, with changes held in memory until
+restart. No separate backend is needed.
+
+- [Planner](http://localhost:4173/?areas=planner) opens tasks above a
+  full-width workload row. Enter `reject` as a name and try saving on Back.
+- [Dashboard](http://localhost:4173/?areas=dashboard) has independent task
+  and risk selections. Select both, focus an edit and shrink the window.
+- [Embedded](http://localhost:4173/?areas=embedded) constrains the planner
+  inside a wide window. Open the summary and a task separately.
+- [Direct selection](http://localhost:4173/?areas=selected) opens a task
+  on arrival. Back returns to the list without reopening the task.

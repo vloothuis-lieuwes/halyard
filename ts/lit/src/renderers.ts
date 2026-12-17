@@ -535,6 +535,8 @@ export type RegionPlacement = "leading" | "trailing" | "overlay";
 
 /** How a client draws a region type (spec 10.2). The region type's vocabulary defines each option. */
 export interface RegionOptions {
+  /** Optional placement in a dedicated layout block. Falls back to trailing. */
+  area?: (id: string, props: unknown) => import("./area.js").Area | undefined;
   /**
    * Where its regions go: `leading` where the sidebar is, `trailing` after
    * the main screen, `overlay` beside the sidebar over the main screen,
