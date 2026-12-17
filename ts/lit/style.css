@@ -1091,7 +1091,20 @@ hy-suggest {
   border-top: 1px solid var(--hy-border);
 }
 
-.hy-relation-list {
+.hy-relation-popup .hy-relation-list {
+  margin: 0;
+}
+
+.hy-relation-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3rem;
+  border-top: 1px solid var(--hy-border);
+}
+
+.hy-relation-popup,
+.hy-suggest-list {
   position: absolute;
   z-index: 10;
   left: 0;

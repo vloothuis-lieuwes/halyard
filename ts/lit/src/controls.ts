@@ -16,7 +16,7 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { FileTransport } from "./files.js";
 
-/** The most choices a relation input offers (vocabulary 13). */
+/** The most relation choices rendered at once. */
 export const MAX_RELATION_CHOICES = 50;
 
 /** Milliseconds a relation input waits after typing before it fetches. */
@@ -133,18 +133,32 @@ export class HyRelationElement extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.close();
+  }
+
+  private close(): void {
     this.abort?.abort();
+    this.abort = null;
     if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.open = false;
+    this.failed = false;
+    this.choices = [];
+    this.at = 0;
+    this.requestUpdate();
   }
 
   private typed(text: string): void {
+    // Invalidate the previous search immediately, including during debounce.
+    this.close();
     this.text = text;
     this.value = "";
-    if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.search(text), RELATION_DEBOUNCE_MS);
   }
 
   private async search(text: string): Promise<void> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
     const path = relationPath(this.source, text);
     if (!path || !this.fetchPage) return;
     this.abort?.abort();
@@ -153,7 +167,7 @@ export class HyRelationElement extends LitElement {
     try {
       const page = await this.fetchPage(path, ctl.signal);
       if (ctl.signal.aborted) return;
-      this.choices = relationChoices(page).slice(0, MAX_RELATION_CHOICES);
+      this.choices = relationChoices(page);
       this.failed = false;
       this.open = true;
       this.at = 0;
@@ -171,13 +185,9 @@ export class HyRelationElement extends LitElement {
   private choose(c: Choice | undefined): void {
     if (!c) return;
     // A search still waiting would reopen the list.
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.abort?.abort();
+    this.close();
     this.value = c.value;
     this.text = c.label;
-    this.open = false;
-    this.requestUpdate();
     this.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
@@ -188,11 +198,7 @@ export class HyRelationElement extends LitElement {
 
   /** Opens a create entry: closes the list, and asks the screen to open path as a task (spec 6.5.2). */
   private startCreate(path: string): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.abort?.abort();
-    this.open = false;
-    this.requestUpdate();
+    this.close();
     this.dispatchEvent(new CustomEvent("hy-create", { detail: path, bubbles: true }));
   }
 
@@ -204,52 +210,70 @@ export class HyRelationElement extends LitElement {
     }
   }
 
+  private move(index: number): void {
+    const n = this.choices.length + this.creates().length;
+    this.at = Math.max(0, Math.min(n - 1, index));
+    this.requestUpdate();
+    void this.updateComplete.then(() => {
+      this.querySelector(".hy-active")?.scrollIntoView?.({ block: "nearest" });
+    });
+  }
+
   private key(e: KeyboardEvent): void {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const paging = this.open && (e.key === "PageDown" || e.key === "PageUp");
+    if (paging || e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (!this.open) void this.search(this.text);
-      const n = this.choices.length + this.creates().length;
-      this.at = Math.max(0, Math.min(n - 1, this.at + (e.key === "ArrowDown" ? 1 : -1)));
-      this.requestUpdate();
+      e.stopPropagation();
+      if (!this.open) {
+        void this.search(this.text);
+        return;
+      }
+      const step = paging ? MAX_RELATION_CHOICES : 1;
+      this.move(this.at + (e.key === "ArrowDown" || e.key === "PageDown" ? step : -step));
     } else if (e.key === "Enter" && this.open) {
       e.preventDefault();
       this.pick(this.at);
-    } else if (e.key === "Escape" && this.open) {
+    } else if (e.key === "Escape" && (this.open || this.timer || this.abort)) {
       e.preventDefault();
       e.stopPropagation();
-      this.open = false;
-      this.requestUpdate();
+      this.close();
     }
   }
 
   protected override render(): TemplateResult {
+    const creates = this.creates();
+    const total = this.choices.length + creates.length;
+    const start = Math.floor(this.at / MAX_RELATION_CHOICES) * MAX_RELATION_CHOICES;
+    const end = Math.min(start + MAX_RELATION_CHOICES, total);
+    const option = (i: number) => `${this.listId}-${i}`;
     return html`<input type="text" role="combobox" aria-label=${this.label} aria-expanded=${this.open ? "true" : "false"}
-        aria-controls=${this.listId} aria-autocomplete="list" .value=${this.text}
+        aria-controls=${this.open ? this.listId : nothing} aria-autocomplete="list" .value=${this.text}
+        aria-activedescendant=${this.open && total ? option(this.at) : nothing}
         placeholder=${this.value && !this.text && this.unnamed ? this.unnamed : nothing}
         @input=${(e: Event) => this.typed((e.target as HTMLInputElement).value)}
-        @focus=${() => !this.value && !this.choices.length && void this.search(this.text)}
-        @blur=${() => {
-          if (this.open) {
-            this.open = false;
-            this.requestUpdate();
-          }
-        }}
+        @focus=${() => !this.value && void this.search(this.text)}
+        @blur=${() => this.close()}
         @keydown=${(e: KeyboardEvent) => this.key(e)} />
       ${this.failed ? html`<span class="hy-error" role="alert">${msg("choicesFailed")}</span>` : nothing}
-      ${this.open
-        ? html`<ul class="hy-relation-list" role="listbox" id=${this.listId}>
-            ${this.choices.map(
-              (c, i) => html`<li role="option" aria-selected=${i === this.at ? "true" : "false"} class=${i === this.at ? "hy-active" : ""}
-                @mousedown=${(e: Event) => (e.preventDefault(), this.choose(c))}><bdi>${c.label}</bdi></li>`,
-            )}
-            ${this.choices.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
-            ${this.creates().map((c, j) => {
-              const i = this.choices.length + j;
-              return html`<li role="option" aria-selected=${i === this.at ? "true" : "false"} class="hy-create ${i === this.at ? "hy-active" : ""}"
-                @mousedown=${(e: Event) => (e.preventDefault(), this.startCreate(c.path))}>+ <bdi>${c.label}</bdi></li>`;
-            })}
-          </ul>`
-        : nothing}`;
+      ${this.open ? html`<div class="hy-relation-popup">
+        <ul class="hy-relation-list" role="listbox" id=${this.listId}>
+          ${!this.choices.length ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
+          ${Array.from({ length: end - start }, (_, offset) => {
+            const i = start + offset;
+            const create = i >= this.choices.length;
+            const c = create ? creates[i - this.choices.length]! : this.choices[i]!;
+            return html`<li role="option" id=${option(i)} aria-posinset=${i + 1} aria-setsize=${total}
+              aria-selected=${i === this.at ? "true" : "false"}
+              class=${[create ? "hy-create" : "", i === this.at ? "hy-active" : ""].join(" ").trim()}
+              @mousedown=${(e: Event) => (e.preventDefault(), this.pick(i))}>${create ? "+ " : nothing}<bdi>${c.label}</bdi></li>`;
+          })}
+        </ul>
+        ${total > MAX_RELATION_CHOICES ? html`<div class="hy-relation-pages" @mousedown=${(e: Event) => e.preventDefault()}>
+          <button type="button" tabindex="-1" ?disabled=${!start} @click=${() => this.move(start - MAX_RELATION_CHOICES)}>${msg("back")}</button>
+          <span role="status">${start + 1}–${end} / ${total}</span>
+          <button type="button" tabindex="-1" ?disabled=${end === total} @click=${() => this.move(end)}>${msg("next")}</button>
+        </div>` : nothing}
+      </div>` : nothing}`;
   }
 }
 
