@@ -1636,6 +1636,40 @@ describe("<halyard-app> shell", () => {
     if (yes) expect(server.submits[0]).toMatchObject({ action: "tick", subject: "a", values: { task: "0" } });
   });
 
+  it("keeps an independent draft when a selection changes another region with the same form IDs", async () => {
+    server.pages["/list"]!.regions = [
+      { id: "detail", type: "panes.inspector@1" },
+      { id: "notes", type: "panes.inspector@1", path: "/notes" },
+    ];
+    server.pages["/list"]!.actions![0]!.region = "detail";
+    for (const path of ["/notes", "/item/a", "/item/b"]) {
+      server.pages[path] = page(path, form("Edit", [{ label: "Name", props: { name: "n" } }], [{ id: "save", label: "Save" }]));
+    }
+    await mount((a) => (a.renderers = regionRenderers()));
+    const select = async (id: string) => {
+      app.querySelector<HTMLElement>(`[data-hy-id="${id}"] .hy-open`)!.click();
+      await settle(app);
+    };
+    const field = (id: string) => app.querySelector<HTMLInputElement>(`[data-hy-region="${id}"] form.hy-form input`)!;
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    type(field("notes"), "keep");
+    await select("a");
+    expect(confirm).not.toHaveBeenCalled();
+    type(field("detail"), "unfinished");
+    await select("b");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(field("detail").value).toBe("unfinished");
+    expect(server.fetched).not.toContain("/item/b");
+    confirm.mockReturnValue(true);
+    await select("b");
+    expect(field("detail").value).toBe("");
+    expect(field("notes").value).toBe("keep");
+    formButton(app.querySelector('[data-hy-region="notes"]')!, "Save").click();
+    await settle(app);
+    expect(server.submits.at(-1)).toMatchObject({ path: "/notes", values: { n: "keep" } });
+  });
+
   it("shows the forms of region page actions, and asks before closing one with unsaved edits", async () => {
     server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
