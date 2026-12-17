@@ -348,7 +348,7 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   // A control needs a name; a block without a label gets the neutral word, never its id (spec 3).
   const name = b.label || msg("item");
-  return html`<li class=${classes.filter(Boolean).join(" ")} ${cell ? cssVars(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
+  return html`<li ?hidden=${ctx.inputPresentation(b.id) === "hidden"} class=${classes.filter(Boolean).join(" ")} ${cell ? cssVars(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
     aria-current=${ctx.currentEntry === b.id ? "page" : nothing}
     aria-busy=${busy ? "true" : nothing}
     draggable=${drag ? "true" : "false"}

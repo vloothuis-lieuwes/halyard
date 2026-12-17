@@ -227,3 +227,30 @@ with its policy.
 
 The package requires the core as `file:..`, so build the core first. Then
 `npm run typecheck` and `npm test`.
+
+## Optional form presentation
+
+A web client can respond to edits in a submit form without a round trip.
+Register a synchronous function on its renderers. The key names an entry
+in the submit action's free-form `props`. For example, an action carrying
+`{"props":{"example.delivery":true}}` can use this extension.
+
+```ts
+renderers.formPresentation("example.delivery", (enabled, values) => {
+  if (enabled !== true) return new Map();
+  return new Map([["address", values.get("delivery") === "ship" ? "required" : "hidden"]]);
+});
+```
+
+The function receives the named configuration and the current values of
+this form alone. Return advice by input name. The first matching extension
+in action and registration order wins. A hidden input stays mounted and
+keeps its draft while the form is open. Submitting uses the original value
+for that input. An input named in a server refusal becomes visible for
+correction. A rule cannot hide a statically required field or require a
+read-only field. Query and autosave forms keep their core behavior.
+
+The server must provide a usable complete form and check all submitted
+values. Clients without the extension, or with a failing extension, show
+that complete form. Never use presentation rules for permissions, deletion
+or server validation. Treat the configuration as data, never executable code.

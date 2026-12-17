@@ -1430,3 +1430,8 @@ halyard-app .hy-tabbar-item[aria-expanded="true"] {
 .hy-narrow .hy-field {
   align-items: center;
 }
+
+.hy-row[hidden],
+.hy-input[hidden] {
+  display: none !important;
+}
