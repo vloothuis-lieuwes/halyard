@@ -227,3 +227,31 @@ func (c Config) readInputs(ctx context.Context, path, form string) (formState, e
 	}
 	return inputsOn(p, form)
 }
+
+// StoredInputs checks ordinary edit forms whose submitted fields should
+// round-trip exactly. Exclude creates, normalization and computed fields.
+func StoredInputs(id string) Property {
+	return OnAction(id, Property{Name: "stored inputs/" + id, Check: func(ctx context.Context, e Event) error {
+		s := e.Step
+		if s.Result != h.Stored || len(s.Values) == 0 || s.Change != "" {
+			return ErrSkip
+		}
+		p, err := e.Client.Page(ctx, e.Before.Path)
+		if err != nil {
+			return err
+		}
+		if p == nil || p.Path != e.Before.Path {
+			return ErrDiverged
+		}
+		got, err := inputsOn(p, s.Subject)
+		if err != nil {
+			return err
+		}
+		for _, name := range slices.Sorted(maps.Keys(s.Values)) {
+			if v, ok := got[name]; !ok || !reflect.DeepEqual(v, s.Values[name]) {
+				return fmt.Errorf("%w: persisted input %q", ErrDifference, name)
+			}
+		}
+		return nil
+	}})
+}

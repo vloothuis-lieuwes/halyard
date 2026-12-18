@@ -440,3 +440,61 @@ action with several possible outcomes can make a predicted route fail.
 Reuse a graph only with the same fixture, actor roles and capabilities.
 Graphs contain paths and subject IDs. Keep them private and limit walk
 length on applications that generate many distinct paths.
+
+## Score a mutation campaign
+
+Build each deliberate defect in an isolated test build. Give Score the clean
+build first and one expected failure signature per mutant. Its runner must
+start a fresh fixture for each call and run the same checks and seeds.
+For example, for an ordinary edit form with exact round trips:
+
+```go
+results, err := explore.Score(ctx, "clean", []explore.Mutation{
+    {Build: "ignores-title", Failure: "property/stored inputs/save"},
+}, func(ctx context.Context, build string) (explore.Report, error) {
+    cfg, stop := startDisposable(build)
+    defer stop()
+    cfg.Write = true
+    cfg.Properties = func() []explore.Property {
+        return []explore.Property{explore.StoredInputs("save")}
+    }
+    return cfg.Replay(ctx, edit)
+})
+```
+
+Count nonempty Failure fields divided by the number of mutants. Score
+reruns each detection once. A failed control, unrelated failure, unstable
+detection, divergent replay or fixture error invalidates the score. Elapsed
+includes setup for the first attempt. Steps counts the returned trace only.
+Use a fixed budget and report skipped properties separately. StoredInputs
+reads the original form as the submitting actor. Use a custom property
+instead when values are normalized on save or the form disappears.
+
+## Keep a failing walk as a regression
+
+Call `test, err := cfg.Harvest(ctx, report)` on a failed single walk with a
+property and a reset. It shrinks and verifies the failure, allowing a fix
+to change the last outcome. Marshal the returned Regression to JSON in
+private storage. Review values and identifiers before committing a fixture.
+In a table-driven Go test, unmarshal each case and call
+`if _, err := test.Check(ctx, cfg); err != nil { t.Fatal(err) }`.
+Supply the same property factory, actor order, permissions and reset.
+The named check must pass on the final event. A skipped check, missing
+property or divergent replay fails CI. Paired comparisons need both traces
+and their comparison function, so keep those as separate tests.
+
+## Exercise recovery
+
+Use `cfg.CheckRecovery(ctx, step, explore.Fault{LoseReply:true}, read)`
+with one permitted submit on the initial page, Write, Reset and a function
+that reads stable persisted facts through a session.Client. Open another
+connection as the same actor in the reader to exercise reconnects. Supply
+one fault at a time. DropRequest and Timeout simulate failure before
+dispatch. LoseReply drops the acknowledgement after storage. Delay holds
+the acknowledgement for a duration below the session timeout. Duplicate
+delivers the identical submit twice, including its original preconditions.
+Use it only for operations expected to be idempotent on disposable data.
+Include counters or related records to expose duplicate side effects.
+The normal write must change at least one fact. The two reset snapshots
+must agree. Recovery checks durable effects, without assuming that a client
+can safely retry an arbitrary write.
