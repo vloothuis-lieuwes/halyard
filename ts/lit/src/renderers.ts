@@ -584,6 +584,9 @@ export type ViewFunction = (...args: any[]) => unknown;
 export class Renderers {
   /** App-provided menu items, such as downloads that do not navigate. */
   pageMenuItems?: (page: Page, host: Host) => View;
+
+  /** Optional context for a passage in the mark action dialog, drawn below its label. */
+  markContent?: (page: Page, id: string, host: Host) => View;
   /** Let users reveal optional blank fields in autosave forms. */
   foldEmptyInputs?: (page: Page) => boolean;
   private manifests: Manifest[] = [];

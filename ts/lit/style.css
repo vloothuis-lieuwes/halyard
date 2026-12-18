@@ -1471,3 +1471,14 @@ dialog.hy-area-detail[open] {
   display: none;
 }
 .hy-show-empty { align-self: flex-start; justify-self: start; }
+
+.hy-mark-choice section + section {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hy-border);
+}
+
+.hy-mark-choice .hy-buttons {
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}

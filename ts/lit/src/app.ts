@@ -2586,7 +2586,8 @@ export class HalyardAppElement extends LitElement {
             ${picks.map(
               ({ mark, actions }) => html`<section role="group" aria-label=${mark.label}>
                 <h2>${t(mark.label)}</h2>
-                <div class="hy-targets">
+                ${ctx.session.page ? ctx.renderers.markContent?.(ctx.session.page, mark.id, hostFor(ctx)) : nothing}
+                <div class="hy-buttons">
                   ${actions.map(
                     (a) => html`<button type="button" class=${weightClass(a)} @click=${() => {
                       ctx.markChoice = null;

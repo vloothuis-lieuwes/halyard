@@ -2257,7 +2257,10 @@ describe("<halyard-app> shell", () => {
 
     it("runs the only action of one mark, and lets the user pick where marks overlap", async () => {
       server.shell = { ...shell, home: "/doc" };
-      await mount((a) => (a.routing = "memory"));
+      await mount((a) => {
+        a.routing = "memory";
+        a.renderers.markContent = (_page, id) => html`<p>${id === "m1" ? "First" : "Second"}</p>`;
+      });
       const [both, one] = [...app.querySelectorAll<HTMLElement>("[data-hy-text] mark")];
       one!.click();
       await settle(app);
@@ -2267,6 +2270,7 @@ describe("<halyard-app> shell", () => {
       app.querySelector<HTMLElement>("[data-hy-text] mark")!.click();
       await settle(app);
       const dialog = app.querySelector(".hy-mark-choice")!;
+      expect([...dialog.querySelectorAll("section p")].map((p) => p.textContent)).toEqual(["First", "Second"]);
       expect([...dialog.querySelectorAll("h2")].map((h) => h.textContent?.trim())).toEqual(["Ann: which token?", "Bob"]);
       [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Resolve")!.click();
       await settle(app);
