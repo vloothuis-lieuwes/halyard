@@ -1456,3 +1456,18 @@ dialog.hy-area-detail[open] {
 }
 .hy-area-detail > .hy-region { padding: .75rem; }
 .hy-area-detail > .hy-region > .hy-region-header { display: none; }
+
+.hy-region-tools, .hy-adjacent {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hy-adjacent { margin-inline-end: auto; }
+.hy-adjacent button:disabled { opacity: .35; cursor: default; }
+.hy-form:not(:has([data-hy-optional-empty]:not([hidden]))) > .hy-show-empty,
+[data-hy-fold-empty] [data-hy-optional-empty]:not(:focus-within),
+[data-hy-fold-empty] .hy-row:has(> .hy-content > [data-hy-optional-empty]:not(:focus-within)) {
+  display: none;
+}
+.hy-show-empty { align-self: flex-start; justify-self: start; }

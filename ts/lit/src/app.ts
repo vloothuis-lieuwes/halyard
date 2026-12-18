@@ -50,7 +50,7 @@ import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.j
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type MenuHead, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
-import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, isDrop, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
+import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, hostFor, isDrop, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
   entry: Entry;
@@ -78,6 +78,7 @@ const KEEP_SCREENS = 8;
 
 /** Milliseconds before the progress bar and a loading placeholder show, so quick loads show nothing. */
 const PROGRESS_MS = 200;
+const SUBMIT_PROGRESS_MS = 500;
 
 /** Whether a screen has something of its own to show: its page or a problem. */
 const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.gone || ctx.session.streamError);
@@ -300,6 +301,7 @@ export class HalyardAppElement extends LitElement {
   private readonly dirtyForms = new Set<string>();
   /** A page or submit has taken longer than {@link PROGRESS_MS}: the progress bar shows. */
   private progress = false;
+  private trailingPath?: string;
   /**
    * The screens last drawn with something of their own to show, in the main
    * area and as a task. They stay on view, inert, while the screen that
@@ -633,12 +635,12 @@ export class HalyardAppElement extends LitElement {
   private sync(): void {
     const nav = this.nav;
     if (!nav || !this.queue) return;
-    // A change of the screen stack closes the menu view and a sheet of a narrow window.
+    // A task covers the current screen without replacing its regions.
     const sig = nav.stack.map((e) => e.key).join(" ");
     if (sig !== this.stackSig) {
       this.stackSig = sig;
       this.menuView = null;
-      this.sheet = null;
+      if (this.anchor?.key !== nav.stack.findLast(e => e.intent !== "task")?.key) this.sheet = null;
     }
     this.restartTransient(nav.stack);
     const keys = new Set(nav.stack.map((e) => e.key));
@@ -1019,7 +1021,9 @@ export class HalyardAppElement extends LitElement {
     if (n.to && !validPath(n.to)) return;
     const close = res.close && depth >= 0;
     if (close && !n.to && !this.mayDropRegion(id, depth, () => this.regionNav(id, session, n))) return;
-    if (n.to && !this.mayDiscard(() => this.regionNav(id, session, n))) return;
+    // A form outcome can replace the query of its own region page.
+    if (n.to && !n.dismiss && n.intent === "replace" && this.regionInPlace(id, session, n.to)) return;
+    if (n.to && (close || n.intent !== "task") && !this.mayDiscard(() => this.regionNav(id, session, n))) return;
     if (close) this.tracker!.closeFrom(id, depth);
     if (n.to) {
       if (rule === "push" || n.intent === "task") nav.apply(n.intent ? { to: n.to, intent: n.intent } : { to: n.to });
@@ -1512,14 +1516,50 @@ export class HalyardAppElement extends LitElement {
     return v?.ctx === ctx || (!!v && samePage(v.ctx.session.path, ctx.session.path));
   }
 
+  /** Follow the current page's block order and permissions. Replay the
+   * offered action so leaving a dirty region uses the usual guard. */
+  private adjacentRows(r: PaneRegion): TemplateResult | typeof nothing {
+    const source = this.keyScreen()?.ctx;
+    const resolver = source?.resolver;
+    if (!source || !resolver || !r.shown || r.depth !== 1) return nothing;
+    const rows = new Map<string, () => void>();
+    for (const block of resolver.page.blocks) {
+      if (source.inputPresentation(block.id) === "hidden") continue;
+      for (const a of source.blockActions(block.id)) {
+        if (a.kind !== "open" || a.region !== r.id || a.form || a.confirm || a.intent === "task") continue;
+        const path = resolver.fill(a, block.id);
+        if (path && !rows.has(path)) rows.set(path, () => source.perform(a, block.id));
+      }
+    }
+    const paths = [...rows.keys()];
+    const at = paths.indexOf(r.shown);
+    if (at < 0 || paths.length < 2) return nothing;
+    const step = (delta: number, label: string) => {
+      const go = rows.get(paths[at + delta] ?? "");
+      return html`<button type="button" class="hy-icon-button" ?disabled=${!go} title=${label} aria-label=${label}
+        @click=${go ?? nothing}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
+        stroke="currentColor"><path d=${delta > 0 ? "M3 6l5 5 5-5" : "M3 10l5-5 5 5"} /></svg></button>`;
+    };
+    return html`<div class="hy-adjacent">${step(1, msg("next"))}${step(-1, msg("previous"))}</div>`;
+  }
+
   /** A region page with its header and close control when it is at depth in the region stack. */
   private regionPage(r: PaneRegion, ctx: PageContext, older: boolean, depth: number): TemplateResult {
     const title = ctx.session.page?.title ?? "";
+    const options = this.renderers.regionOptions(r.type);
+    const tools = options?.placement === "trailing" && !this.inArea(r.id) && (options.tools || options.adjacent);
+    const close = html`<button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeByUser(r.id, depth)}>✕</button>`;
     return html`${depth >= 0
-        ? html`<header class="hy-region-header">
-            <span class="hy-heading"><span class="hy-region-title">${t(title)}</span>${factsView(ctx)}</span>
-            <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeByUser(r.id, depth)}>✕</button>
-          </header>`
+        ? html`${tools ? html`<div class="hy-region-tools">
+              ${options.adjacent ? this.adjacentRows(r) : nothing}
+              ${ctx.session.page ? options.tools?.(ctx.session.page, hostFor(ctx)) : nothing}
+              ${close}
+            </div>` : nothing}
+            <header class="hy-region-header">
+              <span class="hy-heading"><span class="hy-region-title">${t(title)}</span>${factsView(ctx)}</span>
+              ${options?.placement === "overlay" && ctx.session.page ? options.tools?.(ctx.session.page, hostFor(ctx)) : nothing}
+              ${tools ? nothing : close}
+            </header>`
         : nothing}
       ${keyed(
         regionKey(r.id, older) + ctx.session.path.split("?")[0],
@@ -1529,7 +1569,7 @@ export class HalyardAppElement extends LitElement {
   }
 
   /** Shows the progress bar when a page or submit takes longer than {@link PROGRESS_MS}. */
-  private trackProgress(waiting: boolean): void {
+  private trackProgress(waiting: boolean, delay = PROGRESS_MS): void {
     if (!waiting) {
       if (this.progressTimer) clearTimeout(this.progressTimer);
       this.progressTimer = null;
@@ -1544,7 +1584,7 @@ export class HalyardAppElement extends LitElement {
       this.progressTimer = null;
       this.progress = true;
       this.requestUpdate();
-    }, PROGRESS_MS);
+    }, delay);
   }
 
   protected override updated(): void {
@@ -1560,10 +1600,13 @@ export class HalyardAppElement extends LitElement {
       this.trackProgress(!!this.client && !this.failure);
       return;
     }
-    this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
-    if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
-    // The menu beside a task is the menu of the screen under it.
+    const loading = !s.ctx.session.page && !s.ctx.session.gone;
+    const sending = s.ctx.sending > 0 || [...this.regionViews.values()].some((v) => v.ctx.sending > 0);
+    this.trackProgress(loading || sending, loading ? PROGRESS_MS : SUBMIT_PROGRESS_MS);
+    // A modal task often declares no regions. Keep the screen underneath
+    // in charge of its menu, areas and open inspector for the task's lifetime.
     const under = this.screens.get(this.visible()[0] ?? "");
+    if (under?.ctx.session.page) this.followRegions(under.ctx.session.page);
     if (under?.ctx.session.page && !under.ctx.session.gone) {
       this.reportMenu(`page ${under.ctx.session.page.path}`, menuPathProblems(under.ctx.session.page));
       this.syncMenu(menuOf(this.shell, under.ctx.session.page));
@@ -1579,6 +1622,13 @@ export class HalyardAppElement extends LitElement {
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;
     }
+    // Reset only after navigation succeeds. A cancelled guard or a
+    // refresh of the current item must preserve its reading position.
+    const pane = this.querySelector<HTMLElement>(".hy-regions-trailing");
+    const id = pane?.querySelector<HTMLElement>("[data-hy-region]")?.dataset.hyRegion;
+    const path = id ? this.regionViews.get(regionKey(id))?.ctx.session.page?.path : undefined;
+    if (pane && path && (!this.trailingPath || !samePage(path, this.trailingPath))) pane.scrollTop = 0;
+    if (!pane || path) this.trailingPath = path;
     for (const v of this.regionViews.values()) this.applyFocus(v.ctx, regionKey(v.id));
     const focus = s.ctx.session.focus;
     // While a submit waits, its navigation may still drop the focus (spec 10.1).
@@ -2385,13 +2435,13 @@ export class HalyardAppElement extends LitElement {
    * as the main button. A single other action is a plain button, as a menu
    * with one item only adds a click; a dangerous one stays in the menu.
    */
-  private pageActions(ctx: PageContext): TemplateResult {
+  private pageActions(ctx: PageContext, extra: View): TemplateResult {
     const all = headerActions(ctx);
     // A narrow window keeps 1 main action as a button; the others go into the menu.
     const main = all.filter((a) => a.weight === "main").slice(0, this.narrow ? 1 : undefined);
     const rest = all.filter((a) => !main.includes(a));
-    if (rest.length === 1 && rest[0]!.weight !== "danger" && !isDrop(rest[0]!) && (!this.narrow || main.length === 0)) return html`${actionButtons(ctx, [...main, ...rest])}`;
-    return html`${actionButtons(ctx, main)}${actionMenu(ctx, rest, undefined, msg("actions"), [], { text: !this.narrow || main.length === 0, main: main.length === 0 })}`;
+    if (extra === nothing && rest.length === 1 && rest[0]!.weight !== "danger" && !isDrop(rest[0]!) && (!this.narrow || main.length === 0)) return html`${actionButtons(ctx, [...main, ...rest])}`;
+    return html`${actionButtons(ctx, main)}${actionMenu(ctx, rest, undefined, msg("actions"), [], { extra, text: !this.narrow || main.length === 0, main: main.length === 0 })}`;
   }
 
   /** The screen's header. held: the screen stays on view while another loads, so its facts run nothing. */
@@ -2408,13 +2458,14 @@ export class HalyardAppElement extends LitElement {
     const inert = this.presenting === s.entry.key;
     const heading = html`<div class="hy-heading"><h1 class="hy-title">${page ? s.ctx.renderers.decorate(t(page.title), "page", "", page.decor, (p) => s.ctx.asset(p)) : ""}</h1>${factsView(s.ctx, held)}</div>`;
     const badge = streamBadge(s.ctx);
-    const acts = !s.ctx.session.gone && headerActions(s.ctx).length > 0;
+    const extra = page && !s.ctx.session.gone ? s.ctx.renderers.pageMenuItems?.(page, hostFor(s.ctx)) ?? nothing : nothing;
+    const acts = !s.ctx.session.gone && (extra !== nothing || headerActions(s.ctx).length > 0);
     const after = html`${badge}
       ${sheets.map(
         ({ r, label }) => html`<button type="button" class="hy-sheet-open" data-hy-for=${r.id} aria-haspopup="dialog"
           @click=${(e: Event) => this.openSheet(r.id, e.currentTarget as HTMLElement)}>${label}</button>`,
       )}
-      ${acts ? this.pageActions(s.ctx) : nothing}`;
+      ${acts ? this.pageActions(s.ctx, extra) : nothing}`;
     if (this.narrow) {
       // The controls stay on view in a bar of their own; the title has the full width under it and scrolls away.
       const bar = menuButton !== nothing || leave !== nothing || badge !== nothing || sheets.length > 0 || acts;
