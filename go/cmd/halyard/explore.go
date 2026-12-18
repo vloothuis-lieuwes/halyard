@@ -19,12 +19,13 @@ import (
 // A recording describes the test, never its server, credentials, reset
 // command or permission to write.
 type recording struct {
-	Version int    `json:"version"`
-	Start   string `json:"start"`
-	Actors  int    `json:"actors"`
-	Caps    string `json:"caps"`
-	Fresh   bool   `json:"fresh,omitempty"`
-	Stream  bool   `json:"stream,omitempty"`
+	Version      int    `json:"version"`
+	Start        string `json:"start"`
+	Actors       int    `json:"actors"`
+	Caps         string `json:"caps"`
+	Fresh        bool   `json:"fresh,omitempty"`
+	FormProblems bool   `json:"formProblems,omitempty"`
+	Stream       bool   `json:"stream,omitempty"`
 	explore.Trace
 }
 
@@ -45,6 +46,7 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&rec.Stream, "stream", false, "sample live streams as explicit steps")
 		fs.BoolVar(&rec.Fresh, "fresh", false, "compare frames with same-position fetches")
 	}
+	problems := fs.Bool("form-problems", false, "require field-specific form refusals to name an input")
 	write := fs.Bool("write", false, "allow submits on a disposable fixture")
 	confirm := fs.Bool("confirm", false, "also accept confirmation prompts")
 	trace := fs.String("trace", "", "create a new trace file")
@@ -111,6 +113,10 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	}
 	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
 	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
+	rec.FormProblems = rec.FormProblems || *problems
+	if rec.FormProblems {
+		cfg.Properties = func() []explore.Property { return []explore.Property{explore.FormProblems()} }
+	}
 	var rep explore.Report
 	corpus := explore.Corpus{}
 	if corpusIn != "" || corpusOut != "" {
