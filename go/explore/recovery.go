@@ -27,6 +27,7 @@ type faultClient struct {
 	fault    Fault
 	injected error
 	calls    int
+	applied  bool
 }
 
 // Submit simulates faults at the session transport boundary. A duplicate
@@ -45,6 +46,7 @@ func (f *faultClient) Submit(ctx context.Context, s *h.Submit) (*h.Outcome, erro
 	if err != nil || out == nil || out.Outcome != h.Stored {
 		return out, err
 	}
+	f.applied = true
 	if f.fault.Duplicate {
 		return f.Client.Submit(ctx, s)
 	}
@@ -132,7 +134,7 @@ func (c Config) CheckRecovery(ctx context.Context, s Step, f Fault, read func(co
 	if err != nil && !errors.Is(err, proxy.injected) {
 		return fmt.Errorf("variant: %w", err)
 	}
-	if proxy.calls != 1 || (f.DropRequest || f.Timeout || f.LoseReply) && proxy.injected == nil {
+	if proxy.calls != 1 || !proxy.applied && proxy.injected == nil {
 		return fmt.Errorf("%w: fault not reached", ErrDiverged)
 	}
 	if f.DropRequest || f.Timeout {

@@ -540,3 +540,29 @@ Include counters or related records to expose duplicate side effects.
 The normal write must change at least one fact. The two reset snapshots
 must agree. Recovery checks durable effects, without assuming that a client
 can safely retry an arbitrary write.
+
+For automatic collection use `cfg.HarvestTo(ctx, report, dir)` on failure.
+It writes a private case file under a content hash and deduplicates cases
+across seeds. Use a trusted directory on a filesystem with hard links.
+After reviewing the files run `cfg.CheckRegressions(ctx, os.DirFS(dir))`
+in CI with a disposable fixture. This requires at least one case, restores
+the fixture for each test, and reports the first failing filename.
+
+## Compare detection rates in CI
+
+The regular Go test job runs TestWalkCampaign on eight seeds per strategy
+with 32 steps per walk. Nightly Halyard walks runs 256 seeds at 02:37 UTC
+and supports manual dispatch. Reproduce the long run from the Go module:
+
+```sh
+HALYARD_NIGHTLY=1 go test -count=1 -v -run '^TestWalkCampaign$' ./explore
+```
+
+All jobs use an in-memory application, two actors, and three isolated
+changes (lost increment, double decrement, action exposed to the viewer).
+They require every mutant to be detected at least once by each strategy.
+The log includes how many seeds detected each fault, distinct transitions
+in the clean runs, and minimized examples checked against the clean app.
+Only synthetic examples are logged. Keep real application recordings and
+their credentials outside public CI. Use Score with a private disposable
+fixture for application-specific results.

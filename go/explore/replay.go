@@ -135,18 +135,29 @@ func (c Config) Shrink(ctx context.Context, failed Report) (Trace, error) {
 	} else if !ok {
 		return t, errors.New("failure did not reproduce after reset")
 	}
-	for width := len(t.Steps) / 2; width > 0; width /= 2 {
-		for i := 0; i+width <= len(t.Steps); {
-			candidate := Trace{Seed: t.Seed, Steps: slices.Delete(slices.Clone(t.Steps), i, i+width)}
-			rep, ok, err := trial(candidate)
-			if err != nil {
-				return t, err
+	// Include pairs even when halving would jump from three to one.
+	// A navigation and its return may only be removable together.
+	// Removing a single step can expose another removable round trip.
+	for previous := len(t.Steps) + 1; len(t.Steps) < previous; {
+		previous = len(t.Steps)
+		for width := len(t.Steps) / 2; width > 0; {
+			for i := 0; i+width <= len(t.Steps); {
+				candidate := Trace{Seed: t.Seed, Steps: slices.Delete(slices.Clone(t.Steps), i, i+width)}
+				rep, ok, err := trial(candidate)
+				if err != nil {
+					return t, err
+				}
+				if ok {
+					t = rep.Trace
+					i = 0
+				} else {
+					i += max(1, width/2)
+				}
 			}
-			if ok {
-				t = rep.Trace
-				i = 0
+			if width <= 4 {
+				width--
 			} else {
-				i += width
+				width /= 2
 			}
 		}
 	}
