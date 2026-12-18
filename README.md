@@ -268,7 +268,9 @@ cd go && go run ./cmd/halyard conform -fixture -load 1 http://127.0.0.1:4100
 
 `halyard explore` walks an app from its shell home. It chooses among the
 actions on the current page, generates inputs and checks the pages, frames
-and outcomes it receives. By default it browses without submitting.
+and outcomes it receives. By default it browses without submitting and
+uses a fresh in-memory graph to find untried interactions. Use
+`-strategy family` for the previous action-family selection.
 
 ```sh
 cd go

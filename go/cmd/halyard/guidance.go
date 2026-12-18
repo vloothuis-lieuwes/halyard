@@ -19,13 +19,20 @@ type guidance struct {
 func (g *guidance) flags(fs *flag.FlagSet) {
 	fs.StringVar(&g.roles, "roles", "", "check role rules from a JSON array")
 	if fs.Name() == "explore" {
+		fs.Func("strategy", "walk strategy: graph (default) or family", func(value string) error {
+			if value != "graph" && value != "family" {
+				return errors.New("expected graph or family")
+			}
+			g.target.FamilyOnly = value == "family"
+			return nil
+		})
 		fs.StringVar(&g.target.Path, "target-path", "", "prefer known routes to this path")
 		fs.StringVar(&g.target.Action, "target-action", "", "prefer this offered action")
 		fs.BoolVar(&g.target.Follow, "follow-ids", false, "prefer identities from this actor's stored writes")
 		fs.StringVar(&g.distances, "distances", "", "JSON execution ID distances to a code goal")
 	}
 	fs.StringVar(&g.modelIn, "model-in", "", "reuse an exploration graph")
-	fs.StringVar(&g.modelOut, "model-out", "", "explore untried interactions and save the graph")
+	fs.StringVar(&g.modelOut, "model-out", "", "save the observed exploration graph")
 	fs.StringVar(&g.learn, "learn", "", "write candidate invariants after a successful training run")
 	fs.StringVar(&g.check, "invariants", "", "check a frozen invariant file")
 	fs.IntVar(&g.samples, "min-samples", 3, "minimum matching observations to enforce an invariant")

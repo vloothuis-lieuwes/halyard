@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,5 +182,23 @@ func TestDirectedCLI(t *testing.T) {
 	var rec recording
 	if err := rec.load(trace); err != nil || len(rec.Steps) != 1 || rec.Steps[0].Action != "bump" {
 		t.Fatal(err, rec)
+	}
+}
+
+func TestWalkStrategy(t *testing.T) {
+	for _, strategy := range []string{"", "graph", "family", "unknown"} {
+		var guide guidance
+		fs := flag.NewFlagSet("explore", flag.ContinueOnError)
+		guide.flags(fs)
+		var args []string
+		if strategy != "" {
+			args = []string{"-strategy", strategy}
+		}
+		if err := fs.Parse(args); (err != nil) != (strategy == "unknown") {
+			t.Fatal(strategy, err)
+		}
+		if guide.target.FamilyOnly != (strategy == "family") {
+			t.Fatal(strategy)
+		}
 	}
 }

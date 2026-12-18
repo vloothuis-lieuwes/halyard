@@ -100,9 +100,6 @@ func (g *guidance) save(c explore.Config) error {
 
 func (g *guidance) loadTargets(c *explore.Config) error {
 	c.Guide = g.target
-	if c.Model == nil && (c.Guide.Path != "" || c.Guide.Action != "") {
-		c.Model = explore.Model{}
-	}
 	if g.roles != "" {
 		if err := readReport(g.roles, &c.Roles); err != nil {
 			return err
