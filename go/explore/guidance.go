@@ -12,7 +12,9 @@ import (
 // assigns execution IDs a nonnegative distance to a code goal (zero = hit).
 type Guidance struct {
 	// FamilyOnly disables frontier selection. Explicit goals still take priority.
-	FamilyOnly   bool
+	FamilyOnly bool
+	// Adaptive changes selection policy when coverage stalls.
+	Adaptive     bool
 	Path, Action string
 	Distance     map[string]int
 	Follow       bool
@@ -107,6 +109,14 @@ func (r *run) prefer(a *actor, p *h.Page, from string, opts []offer) []offer {
 			if d[from] > 0 {
 				return r.Model.nearest(from, opts, d)
 			}
+		}
+	}
+	if g.Adaptive {
+		switch r.policy() {
+		case "directed":
+			return a.related(r.Model.rareActions(from, opts))
+		case "family":
+			return a.related(opts)
 		}
 	}
 	if !g.FamilyOnly && r.Model != nil {
