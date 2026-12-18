@@ -335,11 +335,21 @@ npm run example:build
 npm run test:journeys
 ```
 
-The Playwright test starts the built preview on localhost:4173 and two
-fresh Go demo stores on loopback ports 7730 and 7731. Leave those ports
+The Playwright test starts the built preview on localhost:4173 and three
+fresh Go demo stores on loopback ports 7730 through 7732. Leave those ports
 free. The [move recording](journeys/move.json) is one step selected from
 a two-actor explorer walk with seed 42. Replay it with the Halyard CLI
 against a fresh demo, or use the browser adapter to exercise both the
 drag gesture and the keyboard menu on a narrower viewport. The test
 compares submitted payloads and checks the destination after reloading.
 Only promote steps whose initial data the fixture can reproduce.
+
+The browser property test generates eight single-card moves with Go
+against a separate in-memory store. It attaches the trace to the test
+result and replays the actions in Chromium against the third fresh demo.
+It varies viewport size and checks keyboard focus, control visibility,
+hit testing, horizontal overflow, submit payloads, uniqueness and lane
+membership after reload. A separate dialog test exercises focus recovery
+after responsive layout changes. To try a different generation seed, run
+`HALYARD_BROWSER_SEED=101 npm run test:journeys`. The current adapter
+supports board moves, not arbitrary application actions.
