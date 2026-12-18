@@ -176,3 +176,31 @@ presented to the property counts as an opportunity. Only applicable checks
 count as executions. Inspect `report.Coverage.Uncovered()` after a successful
 run to fail a test on missing cases without changing shrinking or replay.
 An ordinary nil return means the check passed.
+
+## Compare two journeys
+
+Use a disposable fixture with `Config.Reset`. The control and variant
+each start with fresh server state, sessions, bindings and property models.
+For example, opening a screen after a refresh should still reach the same
+destination. Choose facts that have a reason to remain equal.
+
+```go
+variant := control.Insert(0, explore.Step{Op: "refresh"})
+reports, err := cfg.Compare(ctx, control, variant,
+    func(_ context.Context, e explore.Event) (map[string]string, error) {
+        return map[string]string{"destination": e.After.Path}, nil
+    })
+```
+
+The projection runs after the final step of each trace. For a preservation
+check, read the saved object with `e.Client.Page` and return the unrelated
+fields, keyed by stable names. Exclude opaque positions and generated IDs
+unless the fixture makes them stable. Reject missing required data in the
+projection. An empty projection is an error.
+
+`errors.Is(err, explore.ErrDifference)` means both journeys ran and the
+facts differed. An unavailable action or unexpected recorded result instead
+gives `ErrDiverged`. For an edit that may legitimately become stale, omit
+the expected Result on that step and check the allowed outcomes explicitly
+in a property. Keep both reports. Treat the inserted steps and their nested
+values as immutable.
