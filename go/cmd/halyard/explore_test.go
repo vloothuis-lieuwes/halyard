@@ -16,7 +16,7 @@ func TestExploreCLI(t *testing.T) {
 	trace := filepath.Join(dir, "recording.json")
 	cov := filepath.Join(dir, "coverage.json")
 	var out, stderr bytes.Buffer
-	args := []string{"explore", "-path", fixtureCounter + "/explore", "-steps", "15", "-seed", "42", "-stream", "-write", "-coverage", cov, "-trace", trace, base}
+	args := []string{"explore", "-path", fixtureCounter + "/explore", "-steps", "15", "-seed", "42", "-form-problems", "-stream", "-write", "-coverage", cov, "-trace", trace, base}
 	if n := run(args, &out, &stderr); n != 0 {
 		t.Fatal(n, stderr.String())
 	}
@@ -28,7 +28,7 @@ func TestExploreCLI(t *testing.T) {
 		t.Fatal("trace includes client configuration")
 	}
 	var rec recording
-	if err = json.Unmarshal(b, &rec); err != nil || len(rec.Steps) != 15 || !strings.Contains(string(b), `"bump"`) {
+	if err = json.Unmarshal(b, &rec); err != nil || !rec.FormProblems || len(rec.Steps) != 15 || !strings.Contains(string(b), `"bump"`) {
 		t.Fatal(err, string(b))
 	}
 	if b, err = os.ReadFile(cov); err != nil || !json.Valid(b) {

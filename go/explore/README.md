@@ -259,3 +259,14 @@ for pair := range report.Trace.Pairs() {
 Each pair ends at the affected interaction. Infeasible replays (for example
 a form that closes after saving) can diverge. Count them separately.
 Generation is lazy so callers can cap the number of fixture resets.
+
+## Check where form errors appear
+
+Add `-form-problems` to explore or replay, or register
+`explore.FormProblems()` in Config.Properties. Recordings retain the check.
+It requires every /values/ or /fields/ problem on a refused form submit
+to identify an input on the submitted form. Only autosave accepts /fields/.
+For example a normal form with input p:points needs /values/p:points.
+Names use JSON pointer escaping. General errors and non-form actions
+do not count as executions. This optional usability check is stricter
+than the fallback display allowed in section 8 of the protocol.
