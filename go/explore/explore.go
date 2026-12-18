@@ -19,6 +19,16 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 )
 
+// Filter selects offered steps before the driver generates input values.
+type Filter func(*h.Page, Step) bool
+
+// InputGenerator supplies an input in the shape accepted by action.QueryValues.
+// Return false to fall back to the built-in generator.
+type InputGenerator func(*rand.Rand, *h.Page, action.FormInput) (any, bool)
+
+// SubmitGenerator supplies vocabulary-specific values for non-form submits.
+type SubmitGenerator func(*rand.Rand, *h.Page, Step) h.SubmitValues
+
 // Config is reusable. All actors start at Start (default Home).
 type Config struct {
 	Clients           []session.Client
@@ -30,11 +40,11 @@ type Config struct {
 	Fresh             bool // compare frame results to same-position reads
 	Stream            bool // include stream snapshots as scheduled steps
 	// Allow filters offered actions during generation and replay.
-	Allow func(*h.Page, Step) bool
+	Allow Filter
 	// Generate overrides a form input. Return false to use the default.
-	Generate func(*rand.Rand, *h.Page, action.FormInput) (any, bool)
+	Generate InputGenerator
 	// SubmitValues supplies vocabulary-specific values for non-form submits.
-	SubmitValues func(*rand.Rand, *h.Page, Step) map[string]any
+	SubmitValues SubmitGenerator
 	// Properties creates fresh checks, including any model state, per run.
 	Properties func() []Property
 	// Reset restores the fixture before every run, including shrink trials.
@@ -67,7 +77,7 @@ type Step struct {
 	Field    string         `json:"field,omitempty"`
 	Change   string         `json:"change,omitempty"`
 	Lookup   string         `json:"lookup,omitempty"` // stop at a failed relation lookup
-	Values   map[string]any `json:"values,omitempty"`
+	Values   h.SubmitValues `json:"values,omitempty"`
 	// Recorded observations guard replay and rebind generated identities.
 	From   string `json:"from,omitempty"`
 	Result string `json:"result,omitempty"`
