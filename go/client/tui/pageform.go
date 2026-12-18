@@ -63,6 +63,20 @@ func (m *model) syncFields(pv *pageView) {
 		}
 		pv.fields[b.ID] = newField(in, m.width).setApp(m.r)
 	}
+	for _, fd := range pv.fields {
+		fd.hidden = false
+		fd.dynamicRequired = false
+	}
+	if m.r != nil && m.r.LongtextEditor != nil {
+		for _, fd := range pv.fields {
+			fd.structured = fd.in.Type == "longtext" && !fd.in.Readonly && m.r.LongtextEditor(fd.in.Format, fd.in.Value) != nil
+		}
+	}
+	for _, mk := range pv.snap.Page.Markup {
+		if mk.Kind == baseline.TypeFormV1 {
+			pv.present(mk.ID)
+		}
+	}
 }
 
 // blockInput returns the input of input block b as the page has it. An
@@ -173,7 +187,7 @@ func (m *model) editInput(pv *pageView, id string) tea.Cmd {
 		m.setInfo(T("This input is read-only."))
 		return nil
 	}
-	fields := pv.formFields(form)
+	fields := pv.visibleFields(form)
 	at := 0
 	for i, fd := range fields {
 		if fd == pv.fields[id] {
@@ -208,7 +222,7 @@ func (m *model) pageForm(pv *pageView, fid string, at int) *form {
 	if mk := pv.markupByID[fid]; mk != nil {
 		title = mk.Name()
 	}
-	return &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv, fid: fid,
+	return &form{title: title, fields: pv.visibleFields(fid), focus: at, query: true, page: pv, fid: fid,
 		submit: func(m *model, _ map[string]any) tea.Cmd {
 			if a := pv.enterAction(fid); a != nil {
 				return m.formAction(pv, a, fid)
@@ -222,7 +236,7 @@ func (m *model) pageForm(pv *pageView, fid string, at int) *form {
 // (spec 6.5). An input whose value breaks a hint opens the box there.
 func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd {
 	raw := rawAction(pv, a)
-	fields := pv.formFields(form)
+	fields := pv.visibleFields(form)
 	typed := map[string]any{}
 	for i, fd := range fields {
 		v, err := fd.value(true)
@@ -306,7 +320,7 @@ func (fd *field) labelText() string {
 	if fd.in.Headed {
 		label = ""
 	}
-	if fd.in.Required && !(fd.in.Headed && fd.in.Readonly) {
+	if (fd.in.Required || fd.dynamicRequired) && !(fd.in.Headed && fd.in.Readonly) {
 		label = strings.TrimPrefix(label+" *", " ")
 	}
 	return label

@@ -107,11 +107,13 @@ export class HyRelationElement extends LitElement {
     create: { attribute: false },
     fetchPage: { attribute: false },
     unnamed: { type: String },
+    searchHint: { type: String },
   };
   label = "";
   source = "";
   /** Shown as a placeholder while a value is chosen whose label is not known, such as "Selected item"; never sent as search text (spec 3). */
   unnamed = "";
+  searchHint = "";
   /** The input's `create` entries (spec 6.5.2). Picking one fires `hy-create` with the path, and the screen opens it as a task. */
   create: readonly { label: string; to: string }[] = [];
   fetchPage: ((path: string, signal?: AbortSignal) => Promise<Page>) | null = null;
@@ -249,7 +251,7 @@ export class HyRelationElement extends LitElement {
     return html`<input type="text" role="combobox" aria-label=${this.label} aria-expanded=${this.open ? "true" : "false"}
         aria-controls=${this.open ? this.listId : nothing} aria-autocomplete="list" .value=${this.text}
         aria-activedescendant=${this.open && total ? option(this.at) : nothing}
-        placeholder=${this.value && !this.text && this.unnamed ? this.unnamed : nothing}
+        placeholder=${this.value && !this.text && this.unnamed ? this.unnamed : this.searchHint || nothing}
         @input=${(e: Event) => this.typed((e.target as HTMLInputElement).value)}
         @focus=${() => !this.value && void this.search(this.text)}
         @blur=${() => this.close()}

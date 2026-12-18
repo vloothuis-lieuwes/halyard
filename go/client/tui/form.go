@@ -97,7 +97,8 @@ var numberForm = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
 // field is one input of a form.
 type field struct {
-	in input
+	hidden, dynamicRequired, structured bool
+	in                                  input
 	// appType is the app input type the server sent (spec 6.5), and app
 	// its control when the app registered one.
 	appType string
@@ -155,9 +156,11 @@ type field struct {
 // Its inputs are the action's inputs as the server sent them: labels and
 // values are cleaned only where they are drawn.
 type form struct {
-	title  string
-	fields []*field
-	focus  int
+	child        *form
+	childInvalid bool
+	title        string
+	fields       []*field
+	focus        int
 	// query: the form of a query form (spec 6.5.1). Every input gives a
 	// value, empty when cleared, and numbers stay the text entered.
 	query  bool
@@ -416,7 +419,23 @@ func (f *form) focusCmd() tea.Cmd {
 
 // update handles a message. done is true when the form closes.
 func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
+	if f.child != nil {
+		f.childInvalid = false
+		done, cmd := f.child.update(m, msg)
+		if done && !f.childInvalid {
+			f.child = nil
+			f.refreshPresentation()
+			return false, f.focusCmd()
+		}
+		return false, cmd
+	}
 	if k, ok := msg.(tea.KeyPressMsg); ok && len(f.fields) > 0 {
+		defer f.refreshPresentation()
+		if fd := f.fields[f.focus]; k.String() == "ctrl+r" && fd.in.Type == "longtext" && !fd.in.Readonly && m.r != nil && m.r.LongtextEditor != nil {
+			if cmd := f.editFormat(m, fd); f.child != nil {
+				return false, cmd
+			}
+		}
 		if done, cmd, ok := f.editorKey(m, k); ok {
 			return done, cmd
 		}
@@ -690,6 +709,7 @@ func emptyQueryValue(typ string) any {
 // a query form a number is sent as the text entered.
 func (fd *field) value(query bool) (any, string) {
 	in := fd.in
+	in.Required = in.Required || fd.dynamicRequired
 	switch in.Type {
 	case "boolean":
 		return fd.on, ""
@@ -800,6 +820,9 @@ func (f *form) fullScreen() bool {
 }
 
 func (f *form) view(width, height int) string {
+	if f.child != nil {
+		return f.child.view(width, height)
+	}
 	if f.editorField() != nil && !f.autosave() {
 		return f.editorView(width, height)
 	}
@@ -812,6 +835,9 @@ func (f *form) view(width, height int) string {
 			focusLine = strings.Count(sb.String(), "\n")
 		}
 		label := fd.labelText()
+		if fd.structured {
+			label += " (Ctrl+R)"
+		}
 		if fd.markdown() {
 			label += Styles.Dim.Render(T(" (Markdown · enter new line)"))
 		}

@@ -631,6 +631,48 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-regions-trailing")).toBeNull();
   });
 
+  it("keeps a page-declared inspector mounted under a task and on return", async () => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
+    server.pages["/new"] = page("/new", { title: "New" });
+    server.pages["/_menu"] = menuPage([...defaultMenu, { label: "New", path: "/new", intent: "task" }]);
+    await mount(a => { a.renderers = regionRenderers(); });
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    const panel = app.querySelector(".hy-regions-trailing");
+    expect(panel?.textContent).toContain("Item A");
+    entry("New").click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task")?.textContent).toContain("New");
+    expect(app.querySelector(".hy-regions-trailing")).toBe(panel);
+    app.querySelector<HTMLButtonElement>("dialog.hy-task .hy-close")!.click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task")).toBeNull();
+    expect(app.querySelector(".hy-regions-trailing")).toBe(panel);
+    expect(panel?.textContent).toContain("Item A");
+  });
+
+  it("moves through offered inspector rows without changing the main screen", async () => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block", target: { class: "c" } }, to: "/item/{id}", region: "detail" };
+    server.pages["/item/b"] = page("/item/b", { title: "Item B" });
+    await mount(a => { a.renderers = regionRenderers().region("panes.inspector@1", {
+      placement: "trailing", rule: "push", adjacent: true, tools: page => page.path,
+    }); });
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    const buttons = () => app.querySelectorAll<HTMLButtonElement>(".hy-adjacent button");
+    expect(buttons()[1]!.disabled).toBe(true);
+    buttons()[0]!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-region-tools")?.textContent).toContain("/item/b");
+    expect(buttons()[0]!.disabled).toBe(true);
+    buttons()[1]!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-region-title")?.textContent).toContain("Item A");
+    expect(titles(app)).toEqual(["/list"]);
+  });
+
   it("draws a region page's facts in its region header", async () => {
     server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
@@ -666,13 +708,14 @@ describe("<halyard-app> shell", () => {
       ...shell,
       regions: [{ id: "peek", type: "panes.flyout@1" }],
     };
-    await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
+    await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true, tools: (page) => html`<button class="expand">${page.title}</button>` })));
     const overlay = (): Element | null => app.querySelector('.hy-regions-overlay [data-hy-region="peek"][data-hy-region-type="panes.flyout@1"]');
     expect(overlay()).toBeNull();
     entry("Tasks").click();
     await settle(app);
     expect(titles(app)).toEqual(["/list"]);
     expect(overlay()?.textContent).toContain("Tasks");
+    expect(overlay()?.querySelector(".hy-region-header .expand")?.textContent).toBe("Tasks");
     // A row opens beside the list; a second row replaces it.
     overlay()!.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
     await settle(app);
@@ -1999,6 +2042,31 @@ describe("<halyard-app> shell", () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
+  it("offers custom page menu items even without page actions", async () => {
+    server.pages["/p"] = page("/p", { actions: [] });
+    history.replaceState(null, "", "/p");
+    await mount((a) => {
+      a.renderers!.pageMenuItems = () => html`<button class="hy-menu-item">Download</button>`;
+    });
+    expect(app.querySelector(".hy-header .hy-menu-list button")?.textContent).toBe("Download");
+  });
+
+  it("groups creation actions and keeps destructive actions last", async () => {
+    server.pages["/p"] = page("/p", {
+      actions: [
+        { id: "delete", kind: "submit", label: "Delete", weight: "danger", scope: { level: "page" } },
+        { id: "create", kind: "open", to: "/new", label: "Task", props: { menu: "Create" }, scope: { level: "page" } },
+        { id: "help", kind: "open", to: "/help", label: "Help", scope: { level: "page" } },
+      ],
+    });
+    history.replaceState(null, "", "/p");
+    await mount();
+    const menu = app.querySelector(".hy-header .hy-menu-list")!;
+    expect([...menu.querySelectorAll(".hy-menu-item")].map(b => b.textContent?.trim())).toEqual(["Help", "Task", "Delete"]);
+    expect(menu.querySelector('[role="group"][aria-label="Create"] a')?.textContent?.trim()).toBe("Task");
+    expect(menu.querySelector("hr + .hy-danger")).toBeTruthy();
+  });
+
   it("shows main page actions as header buttons and the rest in the menu", async () => {
     server.pages["/p"] = page("/p", {
       actions: [
@@ -2189,7 +2257,10 @@ describe("<halyard-app> shell", () => {
 
     it("runs the only action of one mark, and lets the user pick where marks overlap", async () => {
       server.shell = { ...shell, home: "/doc" };
-      await mount((a) => (a.routing = "memory"));
+      await mount((a) => {
+        a.routing = "memory";
+        a.renderers.markContent = (_page, id) => html`<p>${id === "m1" ? "First" : "Second"}</p>`;
+      });
       const [both, one] = [...app.querySelectorAll<HTMLElement>("[data-hy-text] mark")];
       one!.click();
       await settle(app);
@@ -2199,6 +2270,7 @@ describe("<halyard-app> shell", () => {
       app.querySelector<HTMLElement>("[data-hy-text] mark")!.click();
       await settle(app);
       const dialog = app.querySelector(".hy-mark-choice")!;
+      expect([...dialog.querySelectorAll("section p")].map((p) => p.textContent)).toEqual(["First", "Second"]);
       expect([...dialog.querySelectorAll("h2")].map((h) => h.textContent?.trim())).toEqual(["Ann: which token?", "Bob"]);
       [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Resolve")!.click();
       await settle(app);

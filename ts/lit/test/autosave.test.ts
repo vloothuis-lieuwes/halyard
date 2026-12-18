@@ -148,6 +148,21 @@ describe("autosave forms (spec 6.5.4)", () => {
     expect(server.submits).toHaveLength(0);
   });
 
+  it("folds only optional blanks on opted-in pages and reveals them without submitting", async () => {
+    expect(app.querySelector(".hy-show-empty")).toBeNull();
+    app.renderers.foldEmptyInputs = page => page.path === "/t/1";
+    app.requestUpdate();
+    await settle(app);
+    const folded = () => app.querySelector("form[data-hy-fold-empty]");
+    expect(folded()).not.toBeNull();
+    expect(input("note").closest("[data-hy-optional-empty]")).not.toBeNull();
+    expect(input("title").closest("[data-hy-optional-empty]")).toBeNull();
+    app.querySelector<HTMLButtonElement>(".hy-show-empty")!.click();
+    await settle(app);
+    expect(folded()).toBeNull();
+    expect(server.submits).toEqual([]);
+  });
+
   it("draws no button for the autosave action, and keeps the form's other actions", () => {
     const buttons = [...app.querySelectorAll(".hy-form .hy-buttons button")].map((b) => b.textContent?.trim());
     expect(buttons).toEqual(["Delete"]);

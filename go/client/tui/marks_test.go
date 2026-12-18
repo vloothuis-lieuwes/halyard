@@ -71,6 +71,7 @@ func TestAppMarkMenu(t *testing.T) {
 		got = append(got, *s)
 		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
 	})
+	h.m.r.MarkContent = func(_ *halyard.Page, id string) string { return "Context for " + id }
 	h.until("Alpha")
 	h.key("a")
 	screen := plain(h.until("notes"))
@@ -80,7 +81,9 @@ func TestAppMarkMenu(t *testing.T) {
 	// The quote twin first, then the marks in order.
 	h.key("j")
 	h.key("enter")
-	h.until("Resolve")
+	if !strings.Contains(plain(h.until("Resolve")), "Context for c1") {
+		t.Fatal("missing mark context")
+	}
 	h.key("enter")
 	h.until("done.")
 	if len(got) != 1 || got[0].Action != "resolve" || got[0].Subject != "c1" || got[0].Values != nil {
