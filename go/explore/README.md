@@ -374,3 +374,25 @@ Checking needs unanimous support and at least three examples by default
 learned invariants execution count in coverage. Supply the same invariant
 file and threshold on replay. In Go, register Invariants.Learn on a new map
 for training, then Invariants.Check on a frozen copy for subsequent runs.
+
+## Explore a state graph
+
+```sh
+halyard explore -model-out first.json -steps 50 "$BASE"
+halyard explore -model-in first.json -model-out next.json -steps 50 -seed 2 "$BASE"
+```
+
+Set Config.Model to an empty explore.Model in Go. The graph maps an
+actor, page shape and path to offered steps, then to observed destinations
+and counts. An empty set of destinations is an untried interaction.
+The walker prefers untried offers on the current page. Once those run out,
+a reverse breadth-first search points toward the nearest state with
+untried offers. It falls back to seeded family selection when none is
+reachable. Replay records edges without changing the recorded choices.
+
+Only currently offered and permitted actions can run. The graph is an
+approximation. Hidden state, a changing stack, unavailable forms or an
+action with several possible outcomes can make a predicted route fail.
+Reuse a graph only with the same fixture, actor roles and capabilities.
+Graphs contain paths and subject IDs. Keep them private and limit walk
+length on applications that generate many distinct paths.
