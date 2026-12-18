@@ -22,6 +22,10 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	var guide guidance
 	guide.flags(fs)
 	var rec recording
+	var relations string
+	if cmd == "replay" {
+		fs.StringVar(&relations, "relations", "", "check metamorphic relations from a JSON plan against a recording")
+	}
 	var n int
 	var corpusIn, corpusOut, editAction string
 	if cmd == "explore" {
@@ -63,6 +67,11 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	}
 	if err := rec.configure(fs, editAction); err != nil {
 		return fail(err)
+	}
+	if relations != "" {
+		if err := relationOptions(fs, rec, *write, *reset); err != nil {
+			return fail(err)
+		}
 	}
 	if rec.Concurrent && (rec.Actors != 2 || *reset == "" || !*write || *shrink != "" || corpusIn != "" || corpusOut != "") {
 		return fail(errors.New("concurrent forms require -write and -reset and set their own two actors and steps (no corpus or shrinking)"))
@@ -120,6 +129,13 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 			}
 			return ids, nil
 		}
+	}
+	if relations != "" {
+		cfg.Reset = restore
+		if err := runRelations(ctx, cfg, rec.Trace, relations, stdout); err != nil {
+			return fail(err)
+		}
+		return 0
 	}
 	var rep explore.Report
 	corpus := explore.Corpus{}

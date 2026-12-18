@@ -53,3 +53,17 @@ func TestLearnCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestQueryLayoutChanges(t *testing.T) {
+	query := pageAction("filter", h.KindOpen, "/results")
+	query.Form = "search"
+	e := Event{Step: Step{Action: "filter", Result: "navigate"}, Before: pageAt("/", query), After: pageAt("/results")}
+	rules := Invariants{}
+	if err := rules.Learn().Check(t.Context(), e); err != nil {
+		t.Fatal(err)
+	}
+	e.After.Blocks = []h.Block{{ID: "one", Type: "halyard.entry@1"}}
+	if err := rules.Check(1).Check(t.Context(), e); err != nil {
+		t.Fatal(err)
+	}
+}
