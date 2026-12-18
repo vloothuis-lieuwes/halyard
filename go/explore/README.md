@@ -564,7 +564,7 @@ the fixture for each test, and reports the first failing filename.
 ## Compare detection rates in CI
 
 The regular Go test job runs TestWalkCampaign on eight seeds per strategy
-with 32 steps per walk. Nightly Halyard walks runs 256 seeds at 02:37 UTC
+with 32 steps per walk. Nightly Halyard walks runs two sets of 256 seeds at 02:37 UTC
 and supports manual dispatch. Reproduce the long run from the Go module:
 
 ```sh
@@ -573,7 +573,13 @@ HALYARD_NIGHTLY=1 go test -count=1 -v -run '^TestWalkCampaign$' ./explore
 
 All jobs use an in-memory application, two actors, and three isolated
 changes (lost increment, double decrement, action exposed to the viewer).
-They require every mutant to be detected at least once by each strategy.
+The fixed samples enforce the recorded minimum number of detections for
+each strategy and mutant in TestWalkCampaign. Review these thresholds
+when the fixture or strategy changes. The additional nightly sample uses
+a different, nonoverlapping seed range each UTC day. Each strategy must
+detect every mutant at least once on that sample. To repeat a nightly
+run set HALYARD_WALK_DATE to the YYYY-MM-DD value printed in the log
+alongside HALYARD_NIGHTLY=1.
 The log includes how many seeds detected each fault, distinct transitions
 in the clean runs, and minimized examples checked against the clean app.
 Only synthetic examples are logged. Keep real application recordings and

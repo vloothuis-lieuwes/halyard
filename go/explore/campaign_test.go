@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
 )
@@ -68,24 +69,46 @@ func campaignApp(build string) Config {
 }
 
 func TestWalkCampaign(t *testing.T) {
-	runs := 8
-	if os.Getenv("HALYARD_NIGHTLY") == "1" {
-		runs = 256
+	// The fixed samples are deterministic. Review a new baseline per fault
+	// when deliberately changing selection or the fixture.
+	short := map[string][3]int{"family": {7, 5, 8}, "graph": {8, 8, 8}, "directed": {8, 7, 8}}
+	long := map[string][3]int{"family": {185, 176, 243}, "graph": {247, 240, 256}, "directed": {238, 234, 256}}
+	if os.Getenv("HALYARD_NIGHTLY") != "1" {
+		runCampaign(t, 0, 8, short)
+		return
 	}
+	t.Run("fixed", func(t *testing.T) { runCampaign(t, 0, 256, long) })
+	day := os.Getenv("HALYARD_WALK_DATE")
+	if day == "" {
+		day = time.Now().UTC().Format(time.DateOnly)
+	}
+	date, err := time.Parse(time.DateOnly, day)
+	if err != nil || date.Unix() <= 0 {
+		t.Fatalf("invalid walk date %q", day)
+	}
+	t.Run("rotating", func(t *testing.T) {
+		start := uint64(date.Unix()/86400) * 256
+		t.Logf("HALYARD_WALK_DATE=%s seeds %d..%d", day, start, start+255)
+		runCampaign(t, start, 256, nil)
+	})
+}
+
+func runCampaign(t *testing.T, start uint64, runs int, floors map[string][3]int) {
 	variants := []Mutation{{"lost", "property/count"}, {"double", "property/count"}, {"visible", "visibility/0 viewer /item add"}}
 	for _, strategy := range []string{"family", "graph", "directed"} {
 		t.Run(strategy, func(t *testing.T) {
 			detected := map[string]int{}
 			transitions := map[string]bool{}
 			saved := map[string]bool{}
-			for seed := range runs {
+			for i := range runs {
+				seed := start + uint64(i)
 				results, err := Score(t.Context(), "clean", variants, func(ctx context.Context, build string) (Report, error) {
 					c := campaignApp(build)
 					c.Guide.FamilyOnly = strategy == "family"
 					if strategy == "directed" {
 						c.Guide.Action = "open"
 					}
-					r, err := c.Explore(ctx, uint64(seed), 32)
+					r, err := c.Explore(ctx, seed, 32)
 					if build == "clean" {
 						for k := range r.Coverage.Transitions {
 							transitions[k] = true
@@ -118,10 +141,17 @@ func TestWalkCampaign(t *testing.T) {
 					}
 				}
 			}
-			for _, v := range variants {
+			for i, v := range variants {
 				t.Logf("%s detected on %d/%d seeds", v.Build, detected[v.Build], runs)
-				if detected[v.Build] == 0 {
-					t.Errorf("%s survived every walk", v.Build)
+				floor := 1
+				if floors != nil {
+					floor = floors[strategy][i]
+					if floor < 1 || floor > runs {
+						t.Fatalf("missing or invalid baseline for %s", v.Build)
+					}
+				}
+				if detected[v.Build] < floor {
+					t.Errorf("%s detected on %d seeds, minimum %d", v.Build, detected[v.Build], floor)
 				}
 			}
 			t.Log("distinct control transitions", len(transitions))
