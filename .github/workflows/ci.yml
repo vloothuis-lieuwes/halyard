@@ -83,6 +83,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run example:build
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:journeys
 
   elixir:
     runs-on: ubuntu-latest

@@ -47,13 +47,15 @@
     "test": "vitest run",
     "example": "vite --config example/vite.config.ts",
     "example:build": "vite build --config example/vite.config.ts",
-    "example:preview": "vite preview --config example/vite.config.ts"
+    "example:preview": "vite preview --config example/vite.config.ts",
+    "test:journeys": "playwright test"
   },
   "dependencies": {
     "@sourcehaven/halyard": "file:..",
     "lit": "^3.3.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.11",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
