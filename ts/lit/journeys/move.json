@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "start": "",
+  "actors": 1,
+  "caps": "nav@1,many@1,edit@1",
+  "seed": 42,
+  "steps": [
+    {
+      "action": "move",
+      "subject": "T-4",
+      "target": "lane:done",
+      "from": "/board",
+      "result": "stored"
+    }
+  ]
+}

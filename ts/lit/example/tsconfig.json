@@ -13,5 +13,5 @@
       "@sourcehaven/halyard-lit/inspect-edit": ["../src/inspect-edit.ts"]
     }
   },
-  "include": ["."]
+  "include": [".", "../journeys", "../playwright.config.ts"]
 }

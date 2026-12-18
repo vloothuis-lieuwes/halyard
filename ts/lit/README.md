@@ -323,3 +323,23 @@ restart. No separate backend is needed.
   inside a wide window. Open the summary and a task separately.
 - [Direct selection](http://localhost:4173/?areas=selected) opens a task
   on arrival. Back returns to the list without reopening the task.
+
+## Replay a journey in Chromium
+
+Run `npm ci && npm run build` in `ts`, then in `ts/lit` run:
+
+```sh
+npm ci
+npx playwright install --only-shell chromium
+npm run example:build
+npm run test:journeys
+```
+
+The Playwright test starts the built preview on localhost:4173 and two
+fresh Go demo stores on loopback ports 7730 and 7731. Leave those ports
+free. The [move recording](journeys/move.json) is one step selected from
+a two-actor explorer walk with seed 42. Replay it with the Halyard CLI
+against a fresh demo, or use the browser adapter to exercise both the
+drag gesture and the keyboard menu on a narrower viewport. The test
+compares submitted payloads and checks the destination after reloading.
+Only promote steps whose initial data the fixture can reproduce.

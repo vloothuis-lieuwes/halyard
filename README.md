@@ -281,6 +281,13 @@ On a disposable fixture, add `-write` to exercise submits. The
 fixture resets, shrinking, multiple actors, Go properties and the
 [Rela Sail Atlas example](go/explore/atlas_test.go).
 
+To promote a recorded interaction into a browser regression test, see
+[the Chromium journey](ts/lit/README.md#replay-a-journey-in-chromium).
+It takes a move from a walk, exercises it by dragging and by keyboard,
+and checks the saved result after reloading. For request timing and the
+state shown between events, see the [session matrix](spec/design/session-matrix.md)
+and [bounded schedules](spec/design/session-invariants.md#exploring-completion-order).
+
 ## Client scenarios
 
 `halyard scenarios` tests a client. It plays the scripts in
