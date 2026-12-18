@@ -10,12 +10,15 @@ import (
 )
 
 type guidance struct {
-	learn, check string
-	samples      int
-	rules        explore.Invariants
+	learn, check      string
+	modelIn, modelOut string
+	samples           int
+	rules             explore.Invariants
 }
 
 func (g *guidance) flags(fs *flag.FlagSet) {
+	fs.StringVar(&g.modelIn, "model-in", "", "reuse an exploration graph")
+	fs.StringVar(&g.modelOut, "model-out", "", "explore untried interactions and save the graph")
 	fs.StringVar(&g.learn, "learn", "", "write candidate invariants after a successful training run")
 	fs.StringVar(&g.check, "invariants", "", "check a frozen invariant file")
 	fs.IntVar(&g.samples, "min-samples", 3, "minimum matching observations to enforce an invariant")
@@ -23,6 +26,21 @@ func (g *guidance) flags(fs *flag.FlagSet) {
 func (g *guidance) configure(c *explore.Config, problems bool) error {
 	if g.samples < 1 || g.learn != "" && g.check != "" {
 		return errors.New("use a positive sample threshold and separate training and checking runs")
+	}
+	if g.modelIn != "" || g.modelOut != "" {
+		c.Model = explore.Model{}
+		if g.modelIn != "" {
+			data, err := os.ReadFile(g.modelIn)
+			if err != nil {
+				return err
+			}
+			if err = json.Unmarshal(data, &c.Model); err != nil {
+				return err
+			}
+			if c.Model == nil {
+				return errors.New("expected an exploration graph")
+			}
+		}
 	}
 	var checks []explore.Property
 	if problems {

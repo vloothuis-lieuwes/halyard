@@ -159,6 +159,11 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
 	}
+	if err == nil && guide.modelOut != "" {
+		if e := writeReport(guide.modelOut, cfg.Model); e != nil {
+			return fail(e)
+		}
+	}
 	if err == nil && guide.learn != "" {
 		if e := writeReport(guide.learn, guide.rules); e != nil {
 			return fail(e)

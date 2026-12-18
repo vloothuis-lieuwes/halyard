@@ -41,6 +41,8 @@ type Config struct {
 	Stream            bool // include stream snapshots as scheduled steps
 	// Feedback optionally samples instrumented application code.
 	Feedback Feedback
+	// Model enables frontier-guided exploration. Use a separate map per fixture.
+	Model Model
 	// Allow filters offered actions during generation and replay.
 	Allow Filter
 	// Generate overrides a form input. Return false to use the default.
@@ -249,6 +251,11 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			return r.report, err
 		}
 		options := r.offers(p, res, s.Actor, len(a.stack) > 1)
+		var from string
+		if r.Model != nil {
+			from = state(p, s.Actor)
+			r.Model.observe(from, options)
+		}
 		seen := map[string]bool{}
 		for _, o := range options {
 			if !seen[o.key] {
@@ -264,7 +271,14 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.rebindInputs(res, &s)
 			move, err = match(options, s)
 		} else {
-			move, s, err = r.choose(ctx, a, p, res, options)
+			preferred := options
+			if r.Model != nil {
+				preferred = r.Model.prefer(from, options)
+			}
+			move, s, err = r.choose(ctx, a, p, res, preferred)
+			if err != nil && s.Lookup == "" && len(preferred) < len(options) {
+				move, s, err = r.choose(ctx, a, p, res, remaining(options, preferred))
+			}
 		}
 		if err != nil {
 			if s.Lookup != "" {
@@ -294,6 +308,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 		}
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
 		r.report.Coverage.record(move, e)
+		if r.Model != nil {
+			r.Model[from][interaction(move)][state(e.After, s.Actor)]++
+		}
 		hit(hits, "action/"+move.key+" -> "+s.Result, i+1)
 		if last != nil {
 			*last = e
