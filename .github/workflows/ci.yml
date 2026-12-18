@@ -44,6 +44,13 @@ jobs:
       - run: go mod tidy -diff
       - run: go vet ./...
       - run: go test -race ./...
+        env:
+          HALYARD_DIFF_DIR: ${{ runner.temp }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moves-tui
+          path: ${{ runner.temp }}/tui.json
+          if-no-files-found: error
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   ts:
@@ -89,6 +96,13 @@ jobs:
           cache: false
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:journeys
+        env:
+          HALYARD_DIFF_DIR: ${{ runner.temp }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moves-browser
+          path: ${{ runner.temp }}/browser.json
+          if-no-files-found: error
 
   elixir:
     runs-on: ubuntu-latest
@@ -121,6 +135,13 @@ jobs:
       - run: swift --version
       - run: swift build -Xswiftc -warnings-as-errors
       - run: swift test
+        env:
+          HALYARD_DIFF_DIR: ${{ runner.temp }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moves-swift
+          path: ${{ runner.temp }}/swift.json
+          if-no-files-found: error
       # Again with review capture on, so its window test runs too.
       - run: HALYARD_REVIEW_DIR="$RUNNER_TEMP/review" swift test --filter review
       - run: swift build -c release -Xswiftc -warnings-as-errors
@@ -178,3 +199,15 @@ jobs:
           "$RUNNER_TEMP/halyard" scenarios -addr 127.0.0.1:8790 -quiet 1s &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8790/ >/dev/null && break; sleep 1; done
           cd ts && HALYARD_SCENARIOS=http://127.0.0.1:8790 npx vitest run test/scenarios.test.ts
+
+  compare-clients:
+    needs: [tui, ts-lit, swift]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: moves-*
+          merge-multiple: true
+          path: moves
+      - run: python3 tools/differential.py moves

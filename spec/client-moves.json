@@ -1,0 +1,172 @@
+{
+  "page": {
+    "halyard": "2.1",
+    "path": "/board",
+    "title": "Board",
+    "position": "p1",
+    "blocks": [
+      {
+        "id": "a",
+        "label": "Alpha",
+        "type": "halyard.entry@1",
+        "class": "c"
+      },
+      {
+        "id": "b",
+        "label": "Beta",
+        "type": "halyard.entry@1",
+        "class": "c"
+      }
+    ],
+    "markup": [
+      {
+        "id": "todo",
+        "kind": "halyard.section@1",
+        "label": "To do",
+        "start": "a",
+        "end": "a"
+      },
+      {
+        "id": "done",
+        "kind": "halyard.section@1",
+        "label": "Done",
+        "start": "b",
+        "end": "b"
+      }
+    ],
+    "actions": [
+      {
+        "id": "move",
+        "label": "Move to",
+        "key": "d",
+        "kind": "submit",
+        "scope": {
+          "level": "gesture",
+          "gesture": "drop"
+        },
+        "optimistic": "move"
+      }
+    ],
+    "classes": {
+      "c": {
+        "drop": [
+          "*"
+        ]
+      }
+    }
+  },
+  "step": {
+    "action": "move",
+    "subject": "a",
+    "target": "done"
+  },
+  "cases": [
+    {
+      "name": "stored",
+      "lane": "done",
+      "detail": "",
+      "answer": {
+        "outcome": "stored",
+        "frame": {
+          "position": "p2",
+          "page": {
+            "halyard": "2.1",
+            "path": "/board",
+            "title": "Board",
+            "position": "p2",
+            "blocks": [
+              {
+                "id": "a",
+                "label": "Alpha saved",
+                "type": "halyard.entry@1",
+                "class": "c"
+              },
+              {
+                "id": "b",
+                "label": "Beta",
+                "type": "halyard.entry@1",
+                "class": "c"
+              }
+            ],
+            "markup": [
+              {
+                "id": "todo",
+                "kind": "halyard.section@1",
+                "label": "To do"
+              },
+              {
+                "id": "done",
+                "kind": "halyard.section@1",
+                "label": "Done",
+                "start": "a",
+                "end": "b"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "refused",
+      "lane": "todo",
+      "detail": "Move declined",
+      "answer": {
+        "outcome": "refused",
+        "refused": [
+          {
+            "code": "invalid",
+            "subject": "a",
+            "detail": "Move declined"
+          }
+        ]
+      }
+    },
+    {
+      "name": "corrected",
+      "lane": "todo",
+      "detail": "",
+      "answer": {
+        "outcome": "stored",
+        "frame": {
+          "position": "p2",
+          "page": {
+            "halyard": "2.1",
+            "path": "/board",
+            "title": "Board",
+            "position": "p2",
+            "blocks": [
+              {
+                "id": "a",
+                "label": "Alpha corrected",
+                "type": "halyard.entry@1",
+                "class": "c"
+              },
+              {
+                "id": "b",
+                "label": "Beta",
+                "type": "halyard.entry@1",
+                "class": "c"
+              }
+            ],
+            "markup": [
+              {
+                "id": "todo",
+                "kind": "halyard.section@1",
+                "label": "To do",
+                "start": "a",
+                "end": "a"
+              },
+              {
+                "id": "done",
+                "kind": "halyard.section@1",
+                "label": "Done",
+                "start": "b",
+                "end": "b"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

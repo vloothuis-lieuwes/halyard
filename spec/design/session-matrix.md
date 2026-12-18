@@ -43,3 +43,23 @@ A static response ends streaming under core 11 and gives no evidence about
 reconnects. Keep these profiles separate when reporting results. This
 sample supports keeping the current protocol requirements and says
 nothing about full renderer, HTTP or navigation conformance.
+
+## Differential client journeys
+
+[client-moves.json](../client-moves.json) defines the same board, input
+and three server replies for the terminal, Lit in Chromium and Swift.
+The terminal test drives Bubble Tea keys, Chromium opens the action menu,
+and Swift invokes PageContext's drop twin. Each starts with a fresh client.
+The server stores the move, refuses it or corrects the optimistic move
+with a different final board. A changed label distinguishes the stored
+response from the optimistic display. The harness compares the request
+path, position, action, subject and target plus the final lane, error
+detail and label. Only semantic observations are shared, not screenshots.
+
+Run `python3 tools/differential.py` from a macOS checkout with Go, Swift,
+the TypeScript and Lit packages installed and built, the Lit example built
+and Playwright Chromium installed. CI runs each adapter in its platform
+job and compares the three JSON artifacts in compare-clients. The comparator
+requires every client to match the fixture, so identical errors across all
+three also fail. The Swift harness covers PageContext and its session.
+It does not drive native screen rendering.
