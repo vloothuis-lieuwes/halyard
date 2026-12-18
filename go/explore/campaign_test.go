@@ -81,9 +81,7 @@ func TestWalkCampaign(t *testing.T) {
 			for seed := range runs {
 				results, err := Score(t.Context(), "clean", variants, func(ctx context.Context, build string) (Report, error) {
 					c := campaignApp(build)
-					if strategy != "family" {
-						c.Model = Model{}
-					}
+					c.Guide.FamilyOnly = strategy == "family"
 					if strategy == "directed" {
 						c.Guide.Action = "open"
 					}

@@ -47,8 +47,12 @@ It then tries shorter Unicode prefixes of string inputs. A passing run exits 0,
 failures and infeasible replays exit 1, and usage errors exit 2. On a
 step check failure without `-trace`, explore creates `failure-SEED.json`.
 
-A seed reproduces choices given the same ordered responses. A trace records
-the actual actor, action, subject, target, edits and result. Replay resolves
+A seed reproduces choices given the same strategy, initial graph and
+ordered responses. For seeds from before graph guidance became the
+default, use `-strategy family` to reproduce a walk without a graph.
+
+A trace records the actor, action, subject, target, edits and result.
+Replay resolves
 the action again, recomputes preconditions and follows the current server's
 navigation. It checks recorded source paths and outcome codes. A missing
 action, changed outcome or impossible input reports divergence. Generated
@@ -59,8 +63,9 @@ text or opaque app-specific encodings need a deterministic fixture.
 ## What gets exercised
 
 - The driver groups actions by page structure, action, class, field, form
-  inputs or drop zone. It prefers the least visited groups and randomizes
-  ties and subjects. Coverage counts these groups, page shapes, outcomes
+  inputs or drop zone. Within the graph candidates it prefers the least
+  visited groups and randomizes ties and subjects. Coverage counts
+  these groups, page shapes, outcomes
   and transitions. It measures observed behaviour, not a percentage of all
   possible app states.
 - The resolver supplies page, markup, block, mark and field actions. The
@@ -463,13 +468,21 @@ against forged requests. In Go use Config.Guide, Config.Model and Config.Roles.
 
 ## Explore a state graph
 
+By default, Explore and Extend use a fresh graph for each walk. Extend
+records the replayed prefix before choosing the next interaction. There
+is no automatic file storage or sharing between runs. For a comparison
+use `-strategy family` or set `cfg.Guide.FamilyOnly = true` in Go. This
+disables frontier selection. Explicit targets still take priority. You
+can record a graph in either mode without changing the strategy.
+
 ```sh
-halyard explore -model-out first.json -steps 50 "$BASE"
+halyard explore -strategy graph -model-out first.json -steps 50 "$BASE"
 halyard explore -model-in first.json -model-out next.json -steps 50 -seed 2 "$BASE"
 ```
 
-Set Config.Model to an empty explore.Model in Go. The graph maps an
-actor, page shape and path to offered steps, then to observed destinations
+To retain the graph across walks in Go, set `cfg.Model = explore.Model{}`
+once and reuse that config. The graph maps an actor, page shape and
+path to offered steps, then to observed destinations
 and counts. An empty set of destinations is an untried interaction.
 The walker prefers untried offers on the current page. Once those run out,
 a reverse breadth-first search points toward the nearest state with

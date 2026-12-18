@@ -41,7 +41,8 @@ type Config struct {
 	Stream            bool // include stream snapshots as scheduled steps
 	// Feedback optionally samples instrumented application code.
 	Feedback Feedback
-	// Model enables frontier-guided exploration. Use a separate map per fixture.
+	// Model optionally shares the graph between walks on the same fixture.
+	// By default each generated walk owns a fresh in-memory graph.
 	Model Model
 	// Guide biases generation only. Replay always uses the recorded steps.
 	Guide Guidance
@@ -172,7 +173,8 @@ type run struct {
 	bindings map[string]string
 }
 
-// Explore chooses an actor and a least-visited action family at each step.
+// Explore chooses a seeded actor and prefers untried interactions or
+// routes to them, using least-visited action families to break ties.
 // The report includes a failing step even when the interaction returns an error.
 func (c Config) Explore(ctx context.Context, seed uint64, steps int) (Report, error) {
 	return c.walk(ctx, Trace{Seed: seed}, steps, nil, nil)
@@ -206,6 +208,11 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 		}
 	}
 	r := run{Config: c, rng: rand.New(rand.NewPCG(t.Seed, 0)), bindings: map[string]string{}}
+	// Include any corpus prefix in the graph. Pure replay only records
+	// edges when the caller supplied a model.
+	if n > len(t.Steps) && r.Model == nil && (!r.Guide.FamilyOnly || r.Guide.Path != "" || r.Guide.Action != "") {
+		r.Model = Model{}
+	}
 	r.report.Trace.Seed = t.Seed
 	r.report.Coverage = newCoverage()
 	if len(c.Roles) > 0 {

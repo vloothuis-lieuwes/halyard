@@ -11,6 +11,8 @@ import (
 // Guidance targets a path, an action, or an action on a path. Distance
 // assigns execution IDs a nonnegative distance to a code goal (zero = hit).
 type Guidance struct {
+	// FamilyOnly disables frontier selection. Explicit goals still take priority.
+	FamilyOnly   bool
 	Path, Action string
 	Distance     map[string]int
 	Follow       bool
@@ -107,7 +109,7 @@ func (r *run) prefer(a *actor, p *h.Page, from string, opts []offer) []offer {
 			}
 		}
 	}
-	if r.Model != nil {
+	if !g.FamilyOnly && r.Model != nil {
 		opts = r.Model.prefer(from, opts)
 	}
 	return a.related(opts)

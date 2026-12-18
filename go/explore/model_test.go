@@ -58,3 +58,50 @@ func TestModelPersistAndReplay(t *testing.T) {
 		t.Fatal(err, replay)
 	}
 }
+
+func TestDefaultWalkModel(t *testing.T) {
+	for _, extend := range []bool{false, true} {
+		walk := func(c Config, seed uint64) Trace {
+			t.Helper()
+			var r Report
+			var err error
+			if extend {
+				r, err = c.Extend(t.Context(), Corpus{"open": {{Action: "open"}}}, seed, 24)
+			} else {
+				r, err = c.Explore(t.Context(), seed, 24)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.Trace
+		}
+		c := campaignApp("clean")
+		differs := false
+		for seed := range uint64(5) {
+			got := walk(c, seed)
+			saved := c
+			saved.Model = Model{}
+			if !reflect.DeepEqual(got, walk(saved, seed)) || len(saved.Model) == 0 {
+				t.Fatal("default differs from explicit graph", extend, seed)
+			}
+			if !reflect.DeepEqual(got, walk(c, seed)) {
+				t.Fatal("graph leaked across walks")
+			}
+			family := c
+			family.Guide.FamilyOnly = true
+			baseline := walk(family, seed)
+			family.Model = Model{}
+			if !reflect.DeepEqual(baseline, walk(family, seed)) || len(family.Model) == 0 {
+				t.Fatal("graph recording changed family selection")
+			}
+			differs = differs || !reflect.DeepEqual(got, baseline)
+			replay, err := c.Replay(t.Context(), baseline)
+			if err != nil || !reflect.DeepEqual(replay.Trace, baseline) {
+				t.Fatal("replay changed family trace", err)
+			}
+		}
+		if !differs {
+			t.Fatal("no difference between strategies", extend)
+		}
+	}
+}
