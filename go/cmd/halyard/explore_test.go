@@ -164,3 +164,22 @@ func TestRelationCLI(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestDirectedCLI(t *testing.T) {
+	t.Setenv("HALYARD_TOKENS", "fixture-secret")
+	dir := t.TempDir()
+	path := fixtureCounter + "/target"
+	roles := filepath.Join(dir, "roles.json")
+	if err := writeReport(roles, []map[string]string{{"role": "editor", "action": "bump", "result": "stored", "path": path}}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	trace := filepath.Join(dir, "walk.json")
+	if code := run([]string{"explore", "-write", "-roles", roles, "-target-action", "bump", "-target-path", path, "-follow-ids", "-path", path, "-steps", "1", "-trace", trace, fixtureServer(t, nil)}, &out, &out); code != 0 {
+		t.Fatal(out.String())
+	}
+	var rec recording
+	if err := rec.load(trace); err != nil || len(rec.Steps) != 1 || rec.Steps[0].Action != "bump" {
+		t.Fatal(err, rec)
+	}
+}

@@ -419,6 +419,48 @@ learned invariants execution count in coverage. Supply the same invariant
 file and threshold on replay. In Go, register Invariants.Learn on a new map
 for training, then Invariants.Check on a frozen copy for subsequent runs.
 
+## Direct a walk and check actors
+
+```sh
+halyard explore -model-in graph.json -target-path '/tickets/7?panel=1' -target-action edit -steps 20 "$BASE"
+halyard explore -feedback ./branches -corpus-in seeds.json -distances distances.json -coverage hits.json "$BASE"
+halyard explore -actors 2 -roles roles.json -coverage roles-hit.json "$BASE"
+```
+
+A path includes the query string. A known target uses the shortest observed
+route in the graph. Unknown targets fall back to frontier exploration.
+An offered target action has priority on the target page. After a hit the walk
+resumes ordinary exploration until its budget expires or a check fails. Verify reachability in the trace.
+With `-follow-ids`, stored focus and choice IDs bias that actor's subsequent
+subjects, targets, action components and relation picker selections.
+Only currently offered and permitted choices can be taken. Text is untouched.
+
+For a code goal supply a JSON object such as
+`{"ticket:open":2,"ticket:save":1,"ticket:conflict":0}`. Each number estimates
+the remaining distance from a feedback ID to the desired behavior. Extend
+reuses a shortest-distance eligible prefix and generates the suffix. Without
+a known prefix it falls back to corpus selection. Provide distances from
+your application or analysis tool. Halyard does not infer a control flow
+graph from hit counts. Check the actual target ID in the coverage report.
+
+Use one token per actor, in order. Example roles.json:
+
+```json
+[
+  {"actor":0,"role":"viewer","path":"/tickets","action":"delete","hidden":true},
+  {"actor":1,"role":"editor","path":"/tickets","action":"open","result":"navigate"}
+]
+```
+
+Role is a diagnostic label. The rule checks whether any resolved offer
+exists before local filters, write and confirmation limits. It checks
+initial pages even at zero steps and every visited destination. Result is
+optional and checks a normalized outcome whenever that action runs.
+Zero in coverage.roles means the required page or result went untested.
+Use `-roles` again during replay. Rules never grant access or send hidden
+actions. This checks the client-visible contract, not server authorization
+against forged requests. In Go use Config.Guide, Config.Model and Config.Roles.
+
 ## Explore a state graph
 
 ```sh

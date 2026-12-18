@@ -43,6 +43,9 @@ type Config struct {
 	Feedback Feedback
 	// Model enables frontier-guided exploration. Use a separate map per fixture.
 	Model Model
+	// Guide biases generation only. Replay always uses the recorded steps.
+	Guide Guidance
+	Roles []RoleRule
 	// Allow filters offered actions during generation and replay.
 	Allow Filter
 	// Generate overrides a form input. Return false to use the default.
@@ -149,6 +152,7 @@ type actor struct {
 	queue  *session.Queue
 	screen *session.Session
 	stack  []h.Screen
+	links  references
 }
 
 func (a *actor) close() {
@@ -184,6 +188,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 	if n < 0 || len(c.Clients) == 0 {
 		return zero, errors.New("need clients and a nonnegative step count")
 	}
+	if err := c.validateRoles(); err != nil {
+		return zero, err
+	}
 	if c.Start == "" {
 		c.Start = c.Home
 	}
@@ -201,6 +208,12 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 	r := run{Config: c, rng: rand.New(rand.NewPCG(t.Seed, 0)), bindings: map[string]string{}}
 	r.report.Trace.Seed = t.Seed
 	r.report.Coverage = newCoverage()
+	if len(c.Roles) > 0 {
+		r.report.Coverage.Roles = map[string]int{}
+		for i, v := range c.Roles {
+			r.report.Coverage.Roles[v.key(i)] = 0
+		}
+	}
 	var checks []Property
 	if c.Properties != nil {
 		checks = c.Properties()
@@ -220,6 +233,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 		defer a.close()
 		if err := r.load(ctx, a); err != nil {
 			return r.report, fmt.Errorf("actor %d start: %w", i, err)
+		}
+		if err := r.checkRole(i, a.current(), nil); err != nil {
+			return r.report, err
 		}
 		r.report.Coverage.Pages[shape(a.current())]++
 	}
@@ -271,10 +287,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.rebindInputs(res, &s)
 			move, err = match(options, s)
 		} else {
-			preferred := options
-			if r.Model != nil {
-				preferred = r.Model.prefer(from, options)
-			}
+			preferred := r.prefer(a, p, from, options)
 			move, s, err = r.choose(ctx, a, p, res, preferred)
 			if err != nil && s.Lookup == "" && len(preferred) < len(options) {
 				move, s, err = r.choose(ctx, a, p, res, remaining(options, preferred))
@@ -298,7 +311,22 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
 		}
 		s.observe(out)
+		// Release the route once the target has been exercised. Continuing to
+		// steer back can trap the walk in a loop around an already-hit goal.
+		if r.Guide.Action != "" && s.Action == r.Guide.Action && (r.Guide.Path == "" || p.Path == r.Guide.Path) ||
+			r.Guide.Action == "" && r.Guide.Path != "" && (p.Path == r.Guide.Path || a.current().Path == r.Guide.Path) {
+			r.Guide.Action, r.Guide.Path = "", ""
+		}
+		if r.Guide.Follow {
+			a.links.observe(s)
+		}
 		r.report.Trace.Steps[i] = s
+		if err := r.checkRole(s.Actor, p, &s); err != nil {
+			return r.report, err
+		}
+		if err := r.checkRole(s.Actor, a.current(), nil); err != nil {
+			return r.report, err
+		}
 		if replay {
 			prev := t.Steps[i]
 			if prev.Result != "" && prev.Result != s.Result {

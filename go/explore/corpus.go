@@ -28,6 +28,16 @@ func (c Config) Extend(ctx context.Context, corpus Corpus, seed uint64, steps in
 	if err != nil {
 		return Report{}, err
 	}
+	if len(c.Guide.Distance) > 0 {
+		if c.Feedback == nil {
+			return Report{}, errors.New("directed code search requires feedback")
+		}
+		if near, err := corpus.closest(c.Guide.Distance, seed, steps); err != nil {
+			return Report{}, err
+		} else if len(near) > 0 {
+			prefix = near
+		}
+	}
 	trace := Trace{Seed: seed, Steps: prefix}
 	hits := map[string]int{}
 	report, err := c.walk(ctx, trace, steps, nil, hits)
