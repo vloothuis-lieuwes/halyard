@@ -1,0 +1,29 @@
+{
+  "page": {
+    "halyard": "2.1", "path": "/board", "title": "Board", "position": "p1",
+    "blocks": [
+      {"id": "A", "type": "halyard.entry@1", "class": "c", "label": "Alpha", "v": {"priority": "v1"},
+       "props": {"fields": [{"field": "priority", "label": "Priority", "value": "high"}]}}
+    ],
+    "classes": {"c": {"edit": ["priority"]}},
+    "actions": [{"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "touches": ["priority"], "optimistic": "set"}]
+  },
+  "value": "low",
+  "stream": {"position": "p2", "base": "p1", "patch": {"blocks": [
+    {"id": "A", "type": "halyard.entry@1", "class": "c", "label": "Alpha", "v": {"priority": "v2"},
+     "props": {"fields": [{"field": "priority", "label": "Priority", "value": "medium"}]}}
+  ]}},
+  "answer": {"outcome": "refused", "refused": [{"code": "stale"}]},
+  "journeys": [
+    [
+      {"event": "submit", "position": "p1", "confirmed": "high", "shown": "low", "pending": 1, "problems": []},
+      {"event": "stream", "position": "p2", "confirmed": "medium", "shown": "low", "pending": 1, "problems": []},
+      {"event": "answer", "position": "p2", "confirmed": "medium", "shown": "medium", "pending": 0, "problems": ["stale"]}
+    ],
+    [
+      {"event": "submit", "position": "p1", "confirmed": "high", "shown": "low", "pending": 1, "problems": []},
+      {"event": "answer", "position": "p1", "confirmed": "high", "shown": "high", "pending": 0, "problems": ["stale"]},
+      {"event": "stream", "position": "p2", "confirmed": "medium", "shown": "medium", "pending": 0, "problems": ["stale"]}
+    ]
+  ]
+}

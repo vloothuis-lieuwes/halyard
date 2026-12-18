@@ -480,3 +480,47 @@ func autosavePage(_ position: String = "p1", status: String = "s1") -> Page {
     #expect(s.streamError is Offline)
     #expect(!s.connectionLost)
 }
+
+private struct SessionJourneys: Decodable {
+    struct Checkpoint: Decodable {
+        let event, position, confirmed, shown: String
+        let pending: Int
+        let problems: [String]
+    }
+    let page: Page
+    let value: String
+    let stream: Frame
+    let answer: Outcome
+    let journeys: [[Checkpoint]]
+}
+
+@MainActor @Test func sharedSessionJourneys() async throws {
+    let data = try Data(contentsOf: repository.appending(path: "spec/session-journeys.json"))
+    let fixture = try JSONDecoder().decode(SessionJourneys.self, from: data)
+    #expect(!fixture.journeys.isEmpty)
+    for journey in fixture.journeys {
+        let client = FakeClient([fixture.page])
+        let session = try await loaded(client)
+        let action = try #require(session.page?.actions?.first)
+        let submitted = Task {
+            try await session.submit(action, .init(subject: "A", field: "priority", values: ["value": .string(fixture.value)]))
+        }
+        try await until { await client.submits.count == 1 }
+        for step in journey {
+            switch step.event {
+            case "submit": #expect(await client.submits.first?.preconditions == ["priority": "v1"])
+            case "stream": try await session.apply(fixture.stream)
+            case "answer":
+                await client.answer(0, .success(fixture.answer))
+                _ = try await submitted.value
+            default: Issue.record("Unknown session event")
+            }
+            #expect(session.confirmed?.position == step.position)
+            #expect(priority(session.confirmed) == step.confirmed)
+            #expect(priority(session.page) == step.shown)
+            #expect(session.pending.count == step.pending)
+            #expect(session.problems.map(\.code) == step.problems)
+        }
+        #expect(await client.submits.count == 1)
+    }
+}
