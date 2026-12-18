@@ -19,6 +19,8 @@ import (
 func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	var guide guidance
+	guide.flags(fs)
 	var rec recording
 	var n int
 	var corpusIn, corpusOut, editAction string
@@ -99,8 +101,8 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
 	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
 	rec.FormProblems = rec.FormProblems || *problems
-	if rec.FormProblems {
-		cfg.Properties = func() []explore.Property { return []explore.Property{explore.FormProblems()} }
+	if err := guide.configure(&cfg, rec.FormProblems); err != nil {
+		return fail(err)
 	}
 	if *feedback != "" {
 		cfg.Feedback = func(ctx context.Context) ([]string, error) {
@@ -156,6 +158,11 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		rep, err = cfg.Replay(ctx, rec.Trace)
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
+	}
+	if err == nil && guide.learn != "" {
+		if e := writeReport(guide.learn, guide.rules); e != nil {
+			return fail(e)
+		}
 	}
 	rec.Version = 1
 	if !rec.Concurrent {
