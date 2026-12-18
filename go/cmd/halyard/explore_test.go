@@ -53,3 +53,23 @@ func TestExploreUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestCorpusCLI(t *testing.T) {
+	t.Setenv("HALYARD_TOKENS", "fixture-secret")
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "first.json"), filepath.Join(dir, "second.json")
+	var out bytes.Buffer
+	for i, path := range []string{first, second} {
+		args := []string{"explore", "-path", fixtureCounter + "/corpus", "-steps", "12", "-write", "-corpus-out", path}
+		if i == 1 {
+			args = append(args, "-corpus-in", first)
+		}
+		if code := run(append(args, fixtureServer(t, nil)), &out, &out); code != 0 {
+			t.Fatal(code, out.String())
+		}
+		data, err := os.ReadFile(path)
+		if err != nil || !json.Valid(data) || !bytes.Contains(data, []byte("bump")) || bytes.Contains(data, []byte("fixture-secret")) {
+			t.Fatal(err, string(data))
+		}
+	}
+}

@@ -43,7 +43,7 @@ data, clear side effects and wait for the server to be ready at the same
 URL. The CLI runs it before discovery and each shrink trial. The shrinker
 first checks reproducibility, then removes chunks and individual steps.
 It keeps a removal only if the same named property or driver check fails.
-It does not minimize individual input values. A passing run exits 0,
+It then tries shorter Unicode prefixes of string inputs. A passing run exits 0,
 failures and infeasible replays exit 1, and usage errors exit 2. On a
 step check failure without `-trace`, explore creates `failure-SEED.json`.
 
@@ -204,3 +204,31 @@ gives `ErrDiverged`. For an edit that may legitimately become stale, omit
 the expected Result on that step and check the allowed outcomes explicitly
 in a property. Keep both reports. Treat the inserted steps and their nested
 values as immutable.
+
+## Reuse coverage between walks
+
+Keep one corpus for each combination of fixture, actors, start path,
+capabilities and permissions. Start from the same data each time.
+
+```sh
+halyard explore -seed 1 -steps 50 -corpus-out first.json "$BASE"
+halyard explore -seed 2 -steps 50 -corpus-in first.json -corpus-out second.json -trace walk.json "$BASE"
+```
+
+A corpus keeps the shortest prefix seen for each action family and
+result, and in Go also for each exercised property. The next seed chooses
+one prefix that fits the budget, replays it under the current permissions,
+then explores a new suffix. If none fits the walk starts at the beginning.
+Run a mix of fresh and extended walks. Replay the resulting trace normally.
+A divergent prefix fails the run. Review or discard stale corpora when
+fixtures change. Like recordings they contain paths, IDs and entered values.
+Store them privately. Each prefix is self-contained, so prefer short walks
+to limit file size.
+
+In Go, share an `explore.Corpus{}` between calls to
+`cfg.Extend(ctx, corpus, seed, steps)`. It updates only on success.
+Use `cfg.Reset` for repeated writes on a disposable fixture. String
+reduction during shrinking respects the same reset and failure checks
+as step reduction. It tries the empty value then progressively longer
+prefixes, keeping the first reproduction. It does not guarantee a
+globally minimal input.

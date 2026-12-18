@@ -33,7 +33,7 @@ func (c Config) Compare(ctx context.Context, control, variant Trace, facts Facts
 	var want map[string]string
 	for i, t := range []Trace{control, variant} {
 		var last Event
-		report, err := c.walk(ctx, t, len(t.Steps), &last)
+		report, err := c.walk(ctx, t, len(t.Steps), &last, nil)
 		reports[i] = report
 		if err != nil {
 			return reports, fmt.Errorf("trace %d: %w", i+1, err)

@@ -150,5 +150,5 @@ func (c Config) Shrink(ctx context.Context, failed Report) (Trace, error) {
 			}
 		}
 	}
-	return t, nil
+	return simplifyInputs(t, trial)
 }

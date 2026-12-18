@@ -33,7 +33,10 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var rec recording
 	var n int
+	var corpusIn, corpusOut string
 	if cmd == "explore" {
+		fs.StringVar(&corpusIn, "corpus-in", "", "reuse a corpus from this fixture")
+		fs.StringVar(&corpusOut, "corpus-out", "", "create a new corpus file")
 		fs.IntVar(&n, "steps", 100, "interactions")
 		fs.Uint64Var(&rec.Seed, "seed", 1, "random seed")
 		fs.IntVar(&rec.Actors, "actors", 1, "independent interleaved clients")
@@ -109,7 +112,24 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
 	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
 	var rep explore.Report
-	if replay {
+	corpus := explore.Corpus{}
+	if corpusIn != "" || corpusOut != "" {
+		if corpusIn != "" {
+			data, readErr := os.ReadFile(corpusIn)
+			if readErr != nil {
+				return fail(readErr)
+			}
+			if err = json.Unmarshal(data, &corpus); err != nil {
+				return fail(err)
+			}
+		}
+		rep, err = cfg.Extend(ctx, corpus, rec.Seed, n)
+		if err == nil {
+			if e := writeReport(corpusOut, corpus); e != nil {
+				return fail(e)
+			}
+		}
+	} else if replay {
 		rep, err = cfg.Replay(ctx, rec.Trace)
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
