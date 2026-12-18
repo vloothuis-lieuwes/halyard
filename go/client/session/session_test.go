@@ -247,16 +247,20 @@ func TestRetryEndsBackoff(t *testing.T) {
 		}
 		return &client.ProblemError{Status: 404}
 	}
-	s := New(NewQueue(f, QueueOptions{}), "/board", Options{Backoff: func(int) time.Duration { return time.Hour }})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// A UI can retry as soon as the session announces the backoff.
+	var s *Session
+	s = New(NewQueue(f, QueueOptions{}), "/board", Options{
+		Backoff: func(int) time.Duration { return time.Hour },
+		OnChange: func() {
+			if s.Snapshot().Stream == Reconnecting {
+				s.Retry()
+			}
+		},
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	done := make(chan struct{})
-	go func() { s.Watch(ctx); close(done) }()
-	waitFor(t, func() bool { return s.Snapshot().Stream == Reconnecting })
-	s.Retry()
-	select {
-	case <-done:
-	case <-ctx.Done():
+	s.Watch(ctx)
+	if ctx.Err() != nil {
 		t.Fatal("retry did not end the backoff")
 	}
 	if calls.Load() != 2 || s.Snapshot().Gone == nil {

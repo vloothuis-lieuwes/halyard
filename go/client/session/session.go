@@ -77,7 +77,7 @@ type Options struct {
 // Performance says where an action is performed and with which values.
 type Performance struct {
 	Subject, Target, Field string
-	Values                 map[string]any
+	Values                 halyard.SubmitValues
 	// Subjects are the block ids of a bulk action, instead of Subject
 	// (spec 6.8). Target goes with them for a bulk drop. Each subject's
 	// preconditions are sent as SubjectPreconditions.
@@ -607,11 +607,13 @@ func (s *Session) Watch(ctx context.Context) {
 			s.setGone(*pe)
 			return
 		}
-		s.setState(Reconnecting, err, false)
+		// Discard retries from before this wait. Once we announce the
+		// backoff, even a synchronous Retry from OnChange must wake it.
 		select {
 		case <-s.retry:
 		default:
 		}
+		s.setState(Reconnecting, err, false)
 		select {
 		case <-ctx.Done():
 		case <-s.retry:
