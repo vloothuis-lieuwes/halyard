@@ -166,15 +166,15 @@ type run struct {
 // Explore chooses an actor and a least-visited action family at each step.
 // The report includes a failing step even when the interaction returns an error.
 func (c Config) Explore(ctx context.Context, seed uint64, steps int) (Report, error) {
-	return c.walk(ctx, Trace{Seed: seed}, steps, false)
+	return c.walk(ctx, Trace{Seed: seed}, steps, nil)
 }
 
 // Replay resolves each step on the current page. It never invokes a generator.
 func (c Config) Replay(ctx context.Context, t Trace) (Report, error) {
-	return c.walk(ctx, t, len(t.Steps), true)
+	return c.walk(ctx, t, len(t.Steps), nil)
 }
 
-func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, error) {
+func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, error) {
 	var zero Report
 	if n < 0 || len(c.Clients) == 0 {
 		return zero, errors.New("need clients and a nonnegative step count")
@@ -222,6 +222,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, 
 		if err := ctx.Err(); err != nil {
 			return r.report, err
 		}
+		replay := i < len(t.Steps)
 		var s Step
 		if replay {
 			s = r.resolve(t.Steps[i])
@@ -283,6 +284,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, 
 		}
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
 		r.report.Coverage.record(move, e)
+		if last != nil {
+			*last = e
+		}
 		for _, check := range checks {
 			counts := r.report.Coverage.Properties[check.Name]
 			counts.Opportunities++
