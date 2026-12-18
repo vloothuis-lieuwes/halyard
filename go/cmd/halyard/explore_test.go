@@ -130,3 +130,16 @@ func TestConcurrentFormRequiresExplicitResetAndWrites(t *testing.T) {
 		}
 	}
 }
+
+func TestInvariantCLI(t *testing.T) {
+	dir := t.TempDir()
+	rules := filepath.Join(dir, "rules")
+	trace := filepath.Join(dir, "trace")
+	var out bytes.Buffer
+	if run([]string{"explore", "-learn", rules, "-steps", "12", "-path", fixtureCounter + "/infer", "-trace", trace, fixtureServer(t, nil)}, &out, &out) != 0 {
+		t.Fatal(out.String())
+	}
+	if run([]string{"replay", "-invariants", rules, trace, fixtureServer(t, nil)}, &out, &out) != 0 {
+		t.Fatal(out.String())
+	}
+}

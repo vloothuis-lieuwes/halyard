@@ -353,3 +353,24 @@ defaults, actor-specific values or intentionally reordered selections may
 need a custom projection with Config.Compare. File and read-only inputs
 are excluded. This checks visible form state and cannot certify hidden
 effects or writes to other records.
+
+## Discover candidate invariants
+
+```sh
+halyard explore -steps 200 -learn rules.json "$BASE"
+halyard explore -steps 200 -seed 2 -invariants rules.json -coverage checked.json "$BASE"
+```
+
+Train on a trusted fixture. The explorer groups successful events by source
+shape, action or client operation, change, field and result. It looks for a
+stable destination shape, unchanged path, subject, title, block count and
+preserved untouched form inputs on the same path. The file records evidence
+counts and structural names. It omits actual field values. Keep it private.
+Review it and remove accidental rules before using it as a regression check.
+A pattern is a hypothesis, especially with a small or repetitive sample.
+
+Checking needs unanimous support and at least three examples by default
+(`-min-samples`). Unseen contexts and refusals are skipped. Inspect the
+learned invariants execution count in coverage. Supply the same invariant
+file and threshold on replay. In Go, register Invariants.Learn on a new map
+for training, then Invariants.Check on a frozen copy for subsequent runs.
