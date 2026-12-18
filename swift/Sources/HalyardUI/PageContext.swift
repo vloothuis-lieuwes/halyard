@@ -578,6 +578,25 @@ public final class PageContext {
     /// The values form id sends, keyed by input name (spec 6.5), or nil
     /// with an error shown when a required input has no value or a file is
     /// still uploading.
+    func presentation(_ form: ID) -> [String: InputPresentation] {
+        guard let present = renderers.formPresentation, let r = resolver else { return [:] }
+        let actions = r.formActions(form)
+        guard actions.allSatisfy({ $0.kind == "submit" }), autosaveAction(form) == nil else { return [:] }
+        for action in actions {
+            guard let props = action.props, let fields = r.form(form) else { continue }
+            var draft: [String: JSONValue] = [:]
+            for field in fields { draft[field.name] = typed[field.id] ?? field.initial }
+            if var states = present(props, draft) {
+                for field in fields {
+                    if states[field.name] == .hidden && (field.required || session.problems.contains(where: { $0.path == "/values/" + field.name })) ||
+                        states[field.name] == .required && field.readonly { states[field.name] = nil }
+                }
+                return states
+            }
+        }
+        return [:]
+    }
+
     private func formValues(_ form: ID, _ r: Resolver) -> [String: JSONValue]? {
         guard let inputs = r.form(form) else { return nil }
         if inputs.contains(where: { uploading.contains($0.id) }) {
@@ -585,9 +604,11 @@ public final class PageContext {
             return nil
         }
         var out: [String: JSONValue] = [:]
+        let states = presentation(form)
         for input in inputs {
+            if states[input.name] == .hidden { continue }
             let v = input.value(typed[input.id])
-            if input.required && (queryValues(input.type, v) ?? []).isEmpty {
+            if (input.required || states[input.name] == .required) && (queryValues(input.type, v) ?? []).isEmpty {
                 error = strings(.fillRequired)
                 return nil
             }
@@ -667,7 +688,8 @@ public final class PageContext {
             let by: (action: ID, block: ID)? = (action.id, subject)
             if hooks.openRegion(id, to, by) { return }
         }
-        if !dismiss, action.region?.isEmpty ?? true, let to, hooks.inPlace(to) { return }
+        let fullPage = action.scope.level == "page" && renderers.fullPage?(action) == true
+        if !dismiss, !fullPage, action.region?.isEmpty ?? true, let to, hooks.inPlace(to) { return }
         // Opening a path from an item with a match key zooms from that item.
         // A page action has no item to zoom from, and a task opens in a sheet.
         if to != nil, !dismiss, action.intent != "replace", action.intent != "task",

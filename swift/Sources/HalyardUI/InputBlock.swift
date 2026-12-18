@@ -23,7 +23,16 @@ struct InputBlock: View {
     /// A create entry chosen in the relation picker, opened once it closes.
     @State private var creating: String?
 
+    private var presentation: InputPresentation? {
+        guard let form = context.resolver?.formOf(block.id) else { return nil }
+        return context.presentation(form)[input.name]
+    }
+
     var body: some View {
+        if presentation != .hidden || !problems(false).isEmpty { contents }
+    }
+
+    @ViewBuilder private var contents: some View {
         let form = context.resolver?.formOf(block.id)
         let readonly = input.readonly || form == nil || context.held
         let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
@@ -104,8 +113,8 @@ struct InputBlock: View {
         Picker(selection: Binding(get: { value.stringValue ?? "" }, set: { pick(.string($0)) })) {
             // An empty value needs its own row, or the picker shows the first choice as chosen.
             let choices = input.props.choices
-            if !choices.contains(where: { $0.value.isEmpty }), !input.required || (value.stringValue ?? "").isEmpty {
-                Text(verbatim: input.required ? s(.choose) : s(.none)).tag("")
+            if !choices.contains(where: { $0.value.isEmpty }), !(input.required || presentation == .required) || (value.stringValue ?? "").isEmpty {
+                Text(verbatim: (input.required || presentation == .required) ? s(.choose) : s(.none)).tag("")
             }
             ForEach(Array(choices.enumerated()), id: \.offset) { _, c in Text(verbatim: c.label).tag(c.value) }
         } label: {
@@ -205,11 +214,11 @@ struct InputBlock: View {
     }
 
     /// The form's label above says the same (spec 6.5).
-    private var labelHidden: Bool { repeatsFormLabel(context, block: block, required: input.required) }
+    private var labelHidden: Bool { repeatsFormLabel(context, block: block, required: (input.required || presentation == .required)) }
 
     @ViewBuilder
     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
-        let label = Text(verbatim: name + (input.required ? " *" : ""))
+        let label = Text(verbatim: name + ((input.required || presentation == .required) ? " *" : ""))
         // The placeholder is example text inside the empty field; never a value (spec 6.5).
         let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
@@ -321,7 +330,7 @@ struct InputBlock: View {
                     DatePicker(selection: Binding(
                         get: { date(chosen) ?? Date() },
                         set: { pick(.string(day($0))) }), displayedComponents: .date) { label }
-                    if !input.required {
+                    if !(input.required || presentation == .required) {
                         Button { pick(.string("")) } label: {
                             Image(systemName: "xmark.circle.fill").accessibilityLabel(s(.clear))
                         }
@@ -371,12 +380,13 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
     apply: @escaping (AnyView) -> AnyView) -> InputControl
 {
     let id = block.id
+    let required = input.required || form.map { context.presentation($0)[input.name] == .required } == true
     let page = input.initial.stringValue ?? ""
     let markdown = input.type == "longtext" && input.props.format == "markdown"
     let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
     return InputControl(
         label: input.label.isEmpty ? context.strings(.field) : input.label,
-        labelHidden: repeatsFormLabel(context, block: block, required: input.required && !readonly), required: input.required, readonly: readonly,
+        labelHidden: repeatsFormLabel(context, block: block, required: required && !readonly), required: required, readonly: readonly,
         props: input.props,
         value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
             // A read-only input takes no edit; loading or reformatting the shown text is not one either.
