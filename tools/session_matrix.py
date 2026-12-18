@@ -8,6 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Each row names the test that checks the shared fixture in each client.
 CASES = [
+    ("Stream and refusal order", "TestSharedSessionJourneys",
+     "sharedSessionJourneys", "replays shared session journeys"),
     ("Concurrent bulk edit", "TestBulkSubmitUsesTheQueue",
      "sendsABulkSubmitWithoutOptimism", "keeps bulk read tokens after a stream frame"),
     ("Dependent refusal", "TestRefusalDropsLaterSubmitsOnTheSameSubject",

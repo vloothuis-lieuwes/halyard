@@ -752,3 +752,63 @@ func TestClosedSessionTakesNothing(t *testing.T) {
 		t.Fatal("sent")
 	}
 }
+
+func TestSharedSessionJourneys(t *testing.T) {
+	var fixture struct {
+		Page     *halyard.Page
+		Value    string
+		Stream   *halyard.Frame
+		Answer   *halyard.Outcome
+		Journeys [][]struct {
+			Event, Position, Confirmed, Shown string
+			Pending                           int
+			Problems                          []string
+		}
+	}
+	data, err := os.ReadFile("../../../spec/session-journeys.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &fixture); err != nil || len(fixture.Journeys) == 0 {
+		t.Fatal("session journeys", err)
+	}
+	for _, journey := range fixture.Journeys {
+		g := newGated(fixture.Page)
+		release := g.hold("prio/A")
+		g.answer("prio/A", func(*halyard.Submit) (*halyard.Outcome, error) { return fixture.Answer, nil })
+		s, p := loaded(t, g, QueueOptions{})
+		submitted := submitAsync(s, t.Context(), &p.Actions[0], Performance{Subject: "A", Field: "priority", Values: map[string]any{"value": fixture.Value}})
+		waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
+		for _, step := range journey {
+			switch step.Event {
+			case "submit":
+				if g.sent[0].Preconditions["priority"] != "v1" {
+					t.Error("wrong read token")
+				}
+			case "stream":
+				if err := s.Apply(t.Context(), fixture.Stream); err != nil {
+					t.Error(err)
+				}
+			case "answer":
+				close(release)
+				if result := <-submitted; result.err != nil {
+					t.Fatal(result.err)
+				}
+			default:
+				t.Fatalf("unknown event %q", step.Event)
+			}
+			snap := s.Snapshot()
+			var problems []string
+			for _, p := range snap.Problems {
+				problems = append(problems, p.Code)
+			}
+			if snap.Confirmed.Position != step.Position || owner(snap.Confirmed) != step.Confirmed || owner(snap.Page) != step.Shown || snap.Pending != step.Pending || !slices.Equal(problems, step.Problems) {
+				t.Errorf("after %s: %s %s %s %d %v, want %+v", step.Event, snap.Confirmed.Position, owner(snap.Confirmed), owner(snap.Page), snap.Pending, problems, step)
+			}
+		}
+		if len(g.sentKeys()) != 1 {
+			t.Error("unexpected resend")
+		}
+		s.Close()
+	}
+}
