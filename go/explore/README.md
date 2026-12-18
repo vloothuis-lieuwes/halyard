@@ -315,3 +315,41 @@ Instrumentation determines what an ID means. Go statement ranges cannot
 measure every branch. Supply live snapshots during the walk, since an
 exit-only profile arrives too late. Background work and property reads can
 also register hits. Use comparisons or properties to establish correctness.
+
+## Find lost edits on a shared form
+
+Point the explorer at an existing record's edit page and name the ordinary
+submit action. Use a disposable fixture with two editors who see the same
+data. The reset executable must restore the same record, IDs and values
+and wait until the application is ready. It runs before discovery and
+again before each of the two journeys.
+
+```sh
+halyard explore -write -reset ./restore -path /edit/1 -concurrent-form save -seed 6 -trace edits.json "$BASE"
+halyard replay -write -reset ./restore edits.json "$BASE"
+```
+
+The explorer picks two editable inputs and generates one change per actor.
+Both read the initial form. In the control the second actor refreshes after
+the first save. In the variant the second actor submits the old form.
+The explorer reads back editable inputs through the first client after
+each write, including when a save navigates away.
+
+- Two successful saves must leave the same values as the refreshed control.
+- A stale refusal must preserve the state immediately after the first save.
+- A no-op control edit, inconsistent first update or infeasible replay
+  returns a divergence. Treat this as inconclusive and try another seed.
+  A difference identifies the input without printing its values.
+
+The CLI reports coverage for the stale run when reached, otherwise the
+control. Recordings retain the two proposed edits and the comparison mode.
+Store them privately. Replay still needs explicit write and reset flags.
+This mode has a fixed step count and does not use a corpus or shrinking.
+Use Config.EditTrace followed by Config.CheckEdits in Go to inspect both
+reports. Discovery reads the current fixture without resetting it.
+
+Use deterministic forms that can be reopened at the same path. Volatile
+defaults, actor-specific values or intentionally reordered selections may
+need a custom projection with Config.Compare. File and read-only inputs
+are excluded. This checks visible form state and cannot certify hidden
+effects or writes to other records.

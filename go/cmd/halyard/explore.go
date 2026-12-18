@@ -24,6 +24,7 @@ type recording struct {
 	Actors       int    `json:"actors"`
 	Caps         string `json:"caps"`
 	Fresh        bool   `json:"fresh,omitempty"`
+	Concurrent   bool   `json:"concurrent,omitempty"`
 	FormProblems bool   `json:"formProblems,omitempty"`
 	Stream       bool   `json:"stream,omitempty"`
 	explore.Trace
@@ -34,8 +35,9 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var rec recording
 	var n int
-	var corpusIn, corpusOut string
+	var corpusIn, corpusOut, editAction string
 	if cmd == "explore" {
+		fs.StringVar(&editAction, "concurrent-form", "", "compare two edits using this submit action (requires -write and -reset)")
 		fs.StringVar(&corpusIn, "corpus-in", "", "reuse a corpus from this fixture")
 		fs.StringVar(&corpusOut, "corpus-out", "", "create a new corpus file")
 		fs.IntVar(&n, "steps", 100, "interactions")
@@ -77,6 +79,22 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		if rec.Version != 1 {
 			return fail(errors.New("unsupported trace version"))
 		}
+	}
+	if editAction != "" {
+		rec.Concurrent = true
+		explicitBudget := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "steps" || f.Name == "actors" && rec.Actors != 2 {
+				explicitBudget = true
+			}
+		})
+		if explicitBudget {
+			return fail(errors.New("concurrent forms use two actors and a fixed step count"))
+		}
+		rec.Actors = 2
+	}
+	if rec.Concurrent && (rec.Actors != 2 || *reset == "" || !*write || *shrink != "" || corpusIn != "" || corpusOut != "") {
+		return fail(errors.New("concurrent forms require -write and -reset and set their own two actors and steps (no corpus or shrinking)"))
 	}
 	if rec.Actors < 1 || rec.Actors > 64 {
 		return fail(errors.New("expected 1 to 64 actors"))
@@ -138,7 +156,21 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	}
 	var rep explore.Report
 	corpus := explore.Corpus{}
-	if corpusIn != "" || corpusOut != "" {
+	if rec.Concurrent {
+		if !replay {
+			rec.Trace, err = cfg.EditTrace(ctx, rec.Seed, editAction)
+			if err != nil {
+				return fail(err)
+			}
+		}
+		cfg.Reset = restore
+		reports, e := cfg.CheckEdits(ctx, rec.Trace)
+		rep, err = reports[1], e
+		fmt.Fprintf(stdout, "refreshed control %d steps, stale variant %d steps\n", len(reports[0].Trace.Steps), len(rep.Trace.Steps))
+		if len(rep.Trace.Steps) == 0 {
+			rep = reports[0]
+		}
+	} else if corpusIn != "" || corpusOut != "" {
 		if corpusIn != "" {
 			data, readErr := os.ReadFile(corpusIn)
 			if readErr != nil {
@@ -159,10 +191,13 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
 	}
-	rec.Version, rec.Trace = 1, rep.Trace
+	rec.Version = 1
+	if !rec.Concurrent {
+		rec.Trace = rep.Trace
+	}
 	cov := rep.Coverage
 	fmt.Fprintf(stdout, "seed %d, %d steps, %d page shapes, %d action families, %d transitions, results %s\n",
-		rec.Seed, len(rec.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
+		rec.Seed, len(rep.Trace.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
 	if *feedback != "" {
 		fmt.Fprintf(stdout, "%d execution IDs beyond startup\n", len(cov.Code))
 	}

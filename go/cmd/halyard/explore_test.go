@@ -112,3 +112,21 @@ fi
 		t.Fatal(n, out.String())
 	}
 }
+
+func TestConcurrentFormRequiresExplicitResetAndWrites(t *testing.T) {
+	trace := filepath.Join(t.TempDir(), "edits.json")
+	if err := writeReport(trace, recording{Version: 1, Actors: 2, Concurrent: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"explore", "-concurrent-form", "save", "-write", "url"},
+		{"explore", "-concurrent-form", "save", "-reset", "unused", "url"},
+		{"replay", "-write", trace, "url"},
+		{"replay", "-reset", "unused", trace, "url"},
+	} {
+		var out bytes.Buffer
+		if run(args, &out, &out) == 0 || !strings.Contains(out.String(), "require -write and -reset") {
+			t.Fatal(args, out.String())
+		}
+	}
+}
