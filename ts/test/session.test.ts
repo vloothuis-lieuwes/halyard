@@ -1,3 +1,4 @@
+import { orders, reduceSchedule } from "./schedules.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   clone,
@@ -717,6 +718,104 @@ describe("submits in order", () => {
     props: { fields: [{ field: "priority", label: "Priority", value }] },
   });
   const settle = () => new Promise((r) => setTimeout(r, 0));
+
+
+  describe("bounded schedules", () => {
+    type Gate = "queue" | "cancel" | "stream" | "close" | "reply";
+    type Result = "refused" | "reload fails" | "timeout";
+    const schedules = orders<Gate>({ queue: [], cancel: ["queue"], stream: [], close: ["stream", "queue"], reply: ["queue"] });
+
+    async function run(events: Gate[], result: Result) {
+      vi.useFakeTimers();
+      try {
+        const c = new FakeClient();
+        c.pages = [board()];
+        const answers = held(c);
+        const s = open(c, {}, 100);
+        await s.load();
+        const controller = new AbortController();
+        const first = prio(s, "medium").catch((err: unknown) => err);
+        let second: Promise<unknown> | undefined;
+        let closed = false, answered = false, streamed = false, queued = false;
+        const observed: { position?: string; displayed: unknown; pending: number; focus: string | null }[] = [];
+        s.subscribe(() => observed.push({ position: s.page?.position, displayed: fieldValue(s.page), pending: s.pending.length, focus: s.focus }));
+        const refreshError = new Error("refresh failed");
+        c.page = async () => { throw refreshError; };
+        for (const gate of events) {
+          switch (gate) {
+            case "queue":
+              second = prio(s, "low", "A", controller.signal).catch((err: unknown) => err);
+              queued = true;
+              break;
+            case "cancel":
+              controller.abort();
+              await second;
+              queued = false;
+              break;
+            case "stream":
+              await s.apply({ base: "p1", position: "p2", patch: { blocks: [{ ...board().blocks[1]!, label: "Updated" }] } });
+              streamed = true;
+              break;
+            case "close":
+              s.close();
+              closed = true;
+              break;
+            case "reply": {
+              if (result === "timeout") {
+                await vi.advanceTimersByTimeAsync(100);
+                expect(await first).toMatchObject({ name: "TimeoutError" });
+                // A late success must have no effects.
+                answers[0]!.resolve({ outcome: "stored", focus: "A" });
+              } else {
+                answers[0]!.resolve({ outcome: "refused", refused: [{ code: "stale" }],
+                  ...(result === "reload fails" ? { frame: { position: "p3", reload: true } } : {}) });
+                expect(await first).toMatchObject({ outcome: "refused" });
+              }
+              if (queued) expect(await second).toBeInstanceOf(SubmitDropped);
+              if (!closed && result !== "refused") expect(s.streamError).toBe(refreshError);
+              answered = true;
+              queued = false;
+              break;
+            }
+          }
+          await vi.advanceTimersByTimeAsync(0);
+          expect(c.submits).toHaveLength(1);
+          expect(s.focus).toBeNull();
+          expect(titleOf(s.page, "B")).toBe(streamed ? "Updated" : "Beta");
+          expect(fieldValue(s.page)).toBe(closed || answered ? "high" : queued ? "low" : "medium");
+          expect(s.pending.length).toBe(closed || answered ? 0 : queued ? 2 : 1);
+          if (closed) expect(s.problems).toEqual([]);
+        }
+        // Listener assertions belong outside subscribe since observer errors are isolated.
+        let advanced = false;
+        for (const snapshot of observed) {
+          if (snapshot.position === "p2") advanced = true;
+          if (advanced) expect(snapshot.position).toBe("p2");
+          if (!snapshot.pending) expect(snapshot.displayed).toBe("high");
+          expect(snapshot.focus).toBeNull();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    for (const result of ["refused", "reload fails", "timeout"] as const) {
+      for (const events of schedules) {
+        it(result + " / " + events.join(" "), async () => {
+          try {
+            await run(events, result);
+          } catch (error) {
+            const reduced = await reduceSchedule<Gate>(events, ["cancel", "queue", "close", "stream"], async candidate => {
+              if (candidate.includes("cancel") && !candidate.includes("queue")) return false;
+              try { await run(candidate, result); } catch (other) { return String(other) === String(error); }
+              return false;
+            });
+            throw new Error("Reproduce on A: " + reduced.join(" "), { cause: error });
+          }
+        });
+      }
+    }
+  });
 
   it("sends the second submit only after the first is answered (fault 1)", async () => {
     const c = new FakeClient();
