@@ -100,3 +100,14 @@ func TestRoleRules(t *testing.T) {
 		t.Fatal(err, r)
 	}
 }
+
+func TestDirectedReleasesTarget(t *testing.T) {
+	c := config(fixture{page: func(path string) *h.Page {
+		return pageAt(path, pageAction("goal", h.KindOpen, "/"), pageAction("other", h.KindOpen, "/"))
+	}})
+	c.Guide.Action = "goal"
+	r, err := c.Explore(t.Context(), 42, 2)
+	if err != nil || r.Trace.Steps[0].Action != "goal" || r.Trace.Steps[1].Action == "goal" {
+		t.Fatal(r.Trace, err)
+	}
+}

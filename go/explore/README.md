@@ -429,8 +429,8 @@ halyard explore -actors 2 -roles roles.json -coverage roles-hit.json "$BASE"
 
 A path includes the query string. A known target uses the shortest observed
 route in the graph. Unknown targets fall back to frontier exploration.
-An offered target action has priority on the target page. The walk continues
-until its budget expires or a check fails. Verify reachability in the trace.
+An offered target action has priority on the target page. After a hit the walk
+resumes ordinary exploration until its budget expires or a check fails. Verify reachability in the trace.
 With `-follow-ids`, stored focus and choice IDs bias that actor's subsequent
 subjects, targets, action components and relation picker selections.
 Only currently offered and permitted choices can be taken. Text is untouched.

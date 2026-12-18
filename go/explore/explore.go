@@ -311,6 +311,12 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
 		}
 		s.observe(out)
+		// Release the route once the target has been exercised. Continuing to
+		// steer back can trap the walk in a loop around an already-hit goal.
+		if r.Guide.Action != "" && s.Action == r.Guide.Action && (r.Guide.Path == "" || p.Path == r.Guide.Path) ||
+			r.Guide.Action == "" && r.Guide.Path != "" && (p.Path == r.Guide.Path || a.current().Path == r.Guide.Path) {
+			r.Guide.Action, r.Guide.Path = "", ""
+		}
 		if r.Guide.Follow {
 			a.links.observe(s)
 		}
