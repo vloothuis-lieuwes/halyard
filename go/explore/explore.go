@@ -205,6 +205,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, 
 				return zero, errors.New("properties require unique names and checks")
 			}
 			names[check.Name] = true
+			r.report.Coverage.Properties[check.Name] = CheckCounts{}
 		}
 	}
 	actors := make([]*actor, len(c.Clients))
@@ -237,6 +238,13 @@ func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, 
 			return r.report, err
 		}
 		options := r.offers(p, res, s.Actor, len(a.stack) > 1)
+		seen := map[string]bool{}
+		for _, o := range options {
+			if !seen[o.key] {
+				r.report.Coverage.Offered[o.key]++
+				seen[o.key] = true
+			}
+		}
 		var move offer
 		if replay {
 			if s.From != "" && s.From != p.Path {
@@ -276,7 +284,19 @@ func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, 
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
 		r.report.Coverage.record(move, e)
 		for _, check := range checks {
-			if err := check.Check(ctx, e); err != nil {
+			counts := r.report.Coverage.Properties[check.Name]
+			counts.Opportunities++
+			err := check.Check(ctx, e)
+			if errors.Is(err, ErrSkip) {
+				r.report.Coverage.Properties[check.Name] = counts
+				continue
+			}
+			counts.Executions++
+			if err == nil {
+				counts.Passed++
+			}
+			r.report.Coverage.Properties[check.Name] = counts
+			if err != nil {
 				r.report.Failure = "property/" + check.Name
 				return r.report, fmt.Errorf("step %d: %s: %w", i+1, check.Name, err)
 			}

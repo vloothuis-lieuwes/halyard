@@ -191,11 +191,14 @@ func (r *run) checkFrame(ctx context.Context, a *actor, before *h.Page, f *h.Fra
 			return err
 		}
 		if fresh.Position == snap.Confirmed.Position {
+			r.report.Coverage.FreshComparisons++
 			x, _ := json.Marshal(fresh)
 			y, _ := json.Marshal(snap.Confirmed)
 			if !bytes.Equal(x, y) {
 				return errors.New("frame differs from fresh page at same position")
 			}
+		} else {
+			r.report.Coverage.FreshChanged++
 		}
 	}
 	return nil

@@ -158,3 +158,21 @@ It runs only that test on a fresh fixture. Two actors open the same task
 edit form. One adds a link, then the other renames the task. The control
 refreshes before renaming. Both cases check the links after each step.
 The older form may also receive a stale refusal without losing the link.
+
+## Find gaps in a walk
+
+The coverage JSON lists each permitted family once per step in `offered`.
+Compare those keys with `actions` to find offers never exercised. Inspect
+`outcomes` by family to distinguish a successful write from a path that
+only reached validation. `forms` counts completed form steps, including
+replays. `skippedForms` counts generation attempts rejected by form or query
+validation. `freshComparisons` counts same-position comparisons and
+`freshChanged` counts fresh reads that had already advanced.
+
+Use `explore.ExpectResult("save", "stored")` for a controlled fixture where
+every save should succeed. Wrap a custom property in `explore.OnAction`
+or return `explore.ErrSkip` when its preconditions are absent. Each event
+presented to the property counts as an opportunity. Only applicable checks
+count as executions. Inspect `report.Coverage.Uncovered()` after a successful
+run to fail a test on missing cases without changing shrinking or replay.
+An ordinary nil return means the check passed.

@@ -14,14 +14,22 @@ import (
 
 // Coverage counts structural page shapes, interaction families and observed edges.
 type Coverage struct {
-	Pages       map[string]int `json:"pages"`
-	Actions     map[string]int `json:"actions"`
-	Transitions map[string]int `json:"transitions"`
-	Results     map[string]int `json:"results"`
+	Offered          map[string]int            `json:"offered"`
+	Outcomes         map[string]map[string]int `json:"outcomes"`
+	Forms            map[string]int            `json:"forms"`
+	SkippedForms     map[string]int            `json:"skippedForms"`
+	Properties       map[string]CheckCounts    `json:"properties"`
+	FreshComparisons int                       `json:"freshComparisons"`
+	FreshChanged     int                       `json:"freshChanged"`
+	Pages            map[string]int            `json:"pages"`
+	Actions          map[string]int            `json:"actions"`
+	Transitions      map[string]int            `json:"transitions"`
+	Results          map[string]int            `json:"results"`
 }
 
 func newCoverage() Coverage {
-	return Coverage{map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}}
+	return Coverage{Pages: map[string]int{}, Actions: map[string]int{}, Transitions: map[string]int{}, Results: map[string]int{},
+		Offered: map[string]int{}, Outcomes: map[string]map[string]int{}, Forms: map[string]int{}, SkippedForms: map[string]int{}, Properties: map[string]CheckCounts{}}
 }
 
 // Ignore item counts, identities, positions and text. A list of a thousand
@@ -51,6 +59,13 @@ func (c Coverage) record(o offer, e Event) {
 	after := shape(e.After)
 	c.Pages[after]++
 	c.Actions[o.key]++
+	if c.Outcomes[o.key] == nil {
+		c.Outcomes[o.key] = map[string]int{}
+	}
+	c.Outcomes[o.key][e.Step.Result]++
+	if o.action != nil && action.IsFormAction(o.action) {
+		c.Forms[o.key]++
+	}
 	c.Results[e.Step.Result]++
 	c.Transitions[o.key+" -> "+e.Step.Result+" -> "+after]++
 }
@@ -177,6 +192,7 @@ func (r *run) choose(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 				return o, s, err
 			}
 			if !ok {
+				r.report.Coverage.SkippedForms[k]++
 				continue
 			}
 			s.Values = values
