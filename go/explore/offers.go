@@ -188,7 +188,7 @@ func (r *run) choose(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 		o := group[r.rng.IntN(len(group))]
 		s := o.step
 		if o.action != nil && action.IsFormAction(o.action) {
-			values, ok, err := r.values(ctx, a, p, res, o, &s)
+			values, ok, err := r.values(ctx, a, p, res, o, &s, o.step.Change)
 			if err != nil {
 				return o, s, err
 			}
