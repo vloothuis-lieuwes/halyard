@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	h "github.com/vloothuis-lieuwes/halyard/go"
+	"strings"
 	"testing"
 )
 
@@ -75,4 +76,71 @@ func TestCompareRefresh(t *testing.T) {
 	if _, err := c.Compare(t.Context(), trace, variant, func(context.Context, Event) (map[string]string, error) { return nil, nil }); err == nil {
 		t.Fatal("vacuous comparison")
 	}
+}
+
+func TestGeneratedPairs(t *testing.T) {
+	trace := Trace{Seed: 7, Steps: []Step{
+		{Action: "link", Result: h.Stored},
+		{Actor: 1, Action: "rename", Result: h.Stored, Focus: "id"},
+		{Actor: 0, Op: "refresh", Result: "navigate"},
+		{Actor: 0, Action: "rename", Result: h.Stored},
+		{Actor: 1, Action: "rename", Result: "refused/stale"},
+	}}
+	var kinds []string
+	for p := range trace.Pairs() {
+		kinds = append(kinds, p.Kind)
+		a, b := p.Control.Steps, p.Variant.Steps
+		if p.Control.Seed != 7 || p.Variant.Seed != 7 {
+			t.Fatal(p)
+		}
+		switch p.Kind {
+		case "refresh":
+			if a[p.Index].Actor != 1 || a[p.Index].Op != "refresh" || a[p.Index+1].Result != h.Stored || len(b) != p.Index+1 {
+				t.Fatal(p)
+			}
+		case "swap":
+			if b[0].Actor != 1 || b[1].Actor != 0 {
+				t.Fatal(p)
+			}
+		case "repeat":
+			if b[p.Index+1].Focus != "" || b[p.Index+1].Result != "" || b[p.Index+1].Action != a[p.Index].Action {
+				t.Fatal(p)
+			}
+		}
+	}
+	if strings.Join(kinds, ",") != "repeat,refresh,swap,repeat,repeat,refresh" || trace.Steps[4].Result != "refused/stale" {
+		t.Fatal(kinds)
+	}
+}
+
+func TestGeneratedRefreshFindsLostWrite(t *testing.T) {
+	var saved string
+	f := fixture{page: func(path string) *h.Page {
+		p := pageAt(path, pageAction("link", h.KindSubmit, ""), pageAction("rename", h.KindSubmit, ""))
+		p.Position = saved
+		return p
+	}, submit: func(s *h.Submit) *h.Outcome {
+		if s.Action == "link" {
+			saved = "new"
+		} else {
+			saved = s.Position
+		}
+		return &h.Outcome{Outcome: h.Stored}
+	}}
+	c := config(f)
+	c.Clients = append(c.Clients, f)
+	c.Write = true
+	c.Reset = func(context.Context) error { saved = "old"; return nil }
+	trace := Trace{Steps: []Step{{Action: "link", Result: h.Stored}, {Actor: 1, Action: "rename", Result: h.Stored}}}
+	for p := range trace.Pairs() {
+		if p.Kind != "refresh" {
+			continue
+		}
+		_, err := c.Compare(t.Context(), p.Control, p.Variant, func(context.Context, Event) (map[string]string, error) { return map[string]string{"link": saved}, nil })
+		if !errors.Is(err, ErrDifference) {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Fatal("missing refresh pair")
 }
