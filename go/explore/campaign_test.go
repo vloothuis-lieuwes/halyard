@@ -71,8 +71,8 @@ func campaignApp(build string) Config {
 func TestWalkCampaign(t *testing.T) {
 	// The fixed samples are deterministic. Review a new baseline per fault
 	// when deliberately changing selection or the fixture.
-	short := map[string][3]int{"family": {7, 5, 8}, "graph": {8, 8, 8}, "directed": {8, 7, 8}}
-	long := map[string][3]int{"family": {185, 176, 243}, "graph": {247, 240, 256}, "directed": {238, 234, 256}}
+	short := map[string][3]int{"adaptive": {8, 8, 8}, "family": {7, 5, 8}, "graph": {8, 8, 8}, "directed": {8, 7, 8}}
+	long := map[string][3]int{"adaptive": {242, 246, 256}, "family": {185, 176, 243}, "graph": {247, 240, 256}, "directed": {238, 234, 256}}
 	if os.Getenv("HALYARD_NIGHTLY") != "1" {
 		runCampaign(t, 0, 8, short)
 		return
@@ -95,7 +95,7 @@ func TestWalkCampaign(t *testing.T) {
 
 func runCampaign(t *testing.T, start uint64, runs int, floors map[string][3]int) {
 	variants := []Mutation{{"lost", "property/count"}, {"double", "property/count"}, {"visible", "visibility/0 viewer /item add"}}
-	for _, strategy := range []string{"family", "graph", "directed"} {
+	for _, strategy := range []string{"family", "graph", "directed", "adaptive"} {
 		t.Run(strategy, func(t *testing.T) {
 			detected := map[string]int{}
 			transitions := map[string]bool{}
@@ -105,6 +105,7 @@ func runCampaign(t *testing.T, start uint64, runs int, floors map[string][3]int)
 				results, err := Score(t.Context(), "clean", variants, func(ctx context.Context, build string) (Report, error) {
 					c := campaignApp(build)
 					c.Guide.FamilyOnly = strategy == "family"
+					c.Guide.Adaptive = strategy == "adaptive"
 					if strategy == "directed" {
 						c.Guide.Action = "open"
 					}

@@ -19,11 +19,12 @@ type guidance struct {
 func (g *guidance) flags(fs *flag.FlagSet) {
 	fs.StringVar(&g.roles, "roles", "", "check role rules from a JSON array")
 	if fs.Name() == "explore" {
-		fs.Func("strategy", "walk strategy: graph (default) or family", func(value string) error {
-			if value != "graph" && value != "family" {
-				return errors.New("expected graph or family")
+		fs.Func("strategy", "walk strategy: graph (default), family or adaptive", func(value string) error {
+			if value != "graph" && value != "family" && value != "adaptive" {
+				return errors.New("expected graph, family or adaptive")
 			}
 			g.target.FamilyOnly = value == "family"
+			g.target.Adaptive = value == "adaptive"
 			return nil
 		})
 		fs.StringVar(&g.target.Path, "target-path", "", "prefer known routes to this path")

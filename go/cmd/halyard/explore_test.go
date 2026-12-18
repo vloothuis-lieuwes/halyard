@@ -186,7 +186,7 @@ func TestDirectedCLI(t *testing.T) {
 }
 
 func TestWalkStrategy(t *testing.T) {
-	for _, strategy := range []string{"", "graph", "family", "unknown"} {
+	for _, strategy := range []string{"", "graph", "family", "adaptive", "unknown"} {
 		var guide guidance
 		fs := flag.NewFlagSet("explore", flag.ContinueOnError)
 		guide.flags(fs)
@@ -197,7 +197,7 @@ func TestWalkStrategy(t *testing.T) {
 		if err := fs.Parse(args); (err != nil) != (strategy == "unknown") {
 			t.Fatal(strategy, err)
 		}
-		if guide.target.FamilyOnly != (strategy == "family") {
+		if guide.target.FamilyOnly != (strategy == "family") || guide.target.Adaptive != (strategy == "adaptive") {
 			t.Fatal(strategy)
 		}
 	}

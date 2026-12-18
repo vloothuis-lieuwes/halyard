@@ -167,6 +167,7 @@ func (a *actor) current() *h.Page { return a.screen.Snapshot().Confirmed }
 
 type run struct {
 	Config
+	stalled  int
 	report   Report
 	rng      *rand.Rand
 	seenCode map[string]bool
@@ -189,6 +190,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 	var zero Report
 	if n < 0 || len(c.Clients) == 0 {
 		return zero, errors.New("need clients and a nonnegative step count")
+	}
+	if c.Guide.Adaptive && c.Guide.FamilyOnly {
+		return zero, errors.New("adaptive and family-only guidance are mutually exclusive")
 	}
 	if err := c.validateRoles(); err != nil {
 		return zero, err
@@ -286,6 +290,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 				seen[o.key] = true
 			}
 		}
+		before := len(r.report.Coverage.Transitions) + len(r.report.Coverage.Code)
 		var move offer
 		if replay {
 			if s.From != "" && s.From != p.Path {
@@ -294,6 +299,12 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.rebindInputs(res, &s)
 			move, err = match(options, s)
 		} else {
+			if r.Guide.Adaptive {
+				if r.report.Coverage.Policies == nil {
+					r.report.Coverage.Policies = map[string]int{}
+				}
+				r.report.Coverage.Policies[r.policy()]++
+			}
 			preferred := r.prefer(a, p, from, options)
 			move, s, err = r.choose(ctx, a, p, res, preferred)
 			if err != nil && s.Lookup == "" && len(preferred) < len(options) {
@@ -371,6 +382,13 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 		}
 		if err := r.sample(ctx, i+1, hits); err != nil {
 			return r.report, err
+		}
+		if r.Guide.Adaptive && !replay {
+			if before < len(r.report.Coverage.Transitions)+len(r.report.Coverage.Code) {
+				r.stalled = 0
+			} else {
+				r.stalled++
+			}
 		}
 	}
 	return r.report, nil

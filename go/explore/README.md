@@ -496,6 +496,21 @@ Reuse a graph only with the same fixture, actor roles and capabilities.
 Graphs contain paths and subject IDs. Keep them private and limit walk
 length on applications that generate many distinct paths.
 
+## Change strategy when coverage stalls
+
+Use `halyard explore -strategy adaptive -steps 500 -coverage hits.json "$BASE"`
+or set `cfg.Guide.Adaptive = true`. The default remains graph selection.
+After six generated steps without a new transition or application execution
+ID, the walker directs the selected actor toward its least exercised action
+IDs. It counts visits across that actor's model and uses observed routes.
+If there is no route it uses local action families. After six more steps
+without progress it uses family selection for six steps, then cycles back
+to the graph. Any new transition or execution ID restarts graph selection.
+Explicit targets take priority. Corpus prefix replay does not consume
+these intervals. Inspect `policies` in the coverage report for the number
+of generated selections under each policy. An attempted selection may
+still fail or fall back if its input cannot be generated.
+
 ## Score a mutation campaign
 
 Build each deliberate defect in an isolated test build. Give Score the clean
