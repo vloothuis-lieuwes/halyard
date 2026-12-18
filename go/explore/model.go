@@ -38,16 +38,20 @@ func (m Model) observe(from string, opts []offer) {
 // distances runs a reverse breadth-first search from states with unexplored
 // offers. A destination that has never been inspected is also a frontier.
 func (m Model) distances() map[string]int {
+	return m.routes(nil)
+}
+
+func (m Model) routes(goal func(string, string) bool) map[string]int {
 	reverse := map[string][]string{}
 	d := map[string]int{}
 	for src, actions := range m {
-		for _, destinations := range actions {
-			if len(destinations) == 0 {
+		for key, destinations := range actions {
+			if goal == nil && len(destinations) == 0 || goal != nil && goal(src, key) {
 				d[src] = 0
 			}
 			for dst := range destinations {
 				reverse[dst] = append(reverse[dst], src)
-				if _, seen := m[dst]; !seen {
+				if _, seen := m[dst]; !seen && goal == nil {
 					d[dst] = 0
 				}
 			}
@@ -81,7 +85,11 @@ func (m Model) prefer(from string, opts []offer) []offer {
 	if len(candidates) > 0 {
 		return candidates
 	}
-	d := m.distances()
+	return m.nearest(from, opts, m.distances())
+}
+
+func (m Model) nearest(from string, opts []offer, d map[string]int) []offer {
+	var candidates []offer
 	best := len(d) + 1
 	for _, o := range opts {
 		cost := best + 1

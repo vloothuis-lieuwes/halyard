@@ -14,6 +14,7 @@ import (
 
 // Coverage counts structural page shapes, interaction families and observed edges.
 type Coverage struct {
+	Roles            map[string]int            `json:"roles,omitempty"`
 	Code             map[string]int            `json:"code,omitempty"` // first one-based step per execution ID after startup
 	Offered          map[string]int            `json:"offered"`
 	Outcomes         map[string]map[string]int `json:"outcomes"`

@@ -43,6 +43,9 @@ func (r *run) values(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 					}
 				}
 				if len(ids) > 0 {
+					if preferred := a.links.choices(ids); len(preferred) > 0 {
+						ids = preferred
+					}
 					typed[in.Name] = ids[r.rng.IntN(len(ids))]
 				}
 			}

@@ -97,3 +97,27 @@ func (g *guidance) save(c explore.Config) error {
 	}
 	return writeReport(g.learn, g.rules)
 }
+
+func (g *guidance) loadTargets(c *explore.Config) error {
+	c.Guide = g.target
+	if c.Model == nil && (c.Guide.Path != "" || c.Guide.Action != "") {
+		c.Model = explore.Model{}
+	}
+	if g.roles != "" {
+		if err := readReport(g.roles, &c.Roles); err != nil {
+			return err
+		}
+		if len(c.Roles) == 0 {
+			return errors.New("empty roles file")
+		}
+	}
+	if g.distances != "" {
+		if err := readReport(g.distances, &c.Guide.Distance); err != nil {
+			return err
+		}
+		if len(c.Guide.Distance) == 0 {
+			return errors.New("empty distances file")
+		}
+	}
+	return nil
+}

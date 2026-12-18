@@ -60,6 +60,9 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	fail := func(err error) int { fmt.Fprintln(stderr, terminalSafe(err.Error())); return 1 }
+	if guide.distances != "" && (corpusIn == "" || *feedback == "") {
+		return fail(errors.New("distances require -corpus-in and -feedback"))
+	}
 	if replay {
 		if err := rec.load(fs.Arg(0)); err != nil {
 			return fail(err)

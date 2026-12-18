@@ -8,6 +8,8 @@ import (
 )
 
 type guidance struct {
+	target            explore.Guidance
+	distances, roles  string
 	learn, check      string
 	modelIn, modelOut string
 	samples           int
@@ -15,6 +17,13 @@ type guidance struct {
 }
 
 func (g *guidance) flags(fs *flag.FlagSet) {
+	fs.StringVar(&g.roles, "roles", "", "check role rules from a JSON array")
+	if fs.Name() == "explore" {
+		fs.StringVar(&g.target.Path, "target-path", "", "prefer known routes to this path")
+		fs.StringVar(&g.target.Action, "target-action", "", "prefer this offered action")
+		fs.BoolVar(&g.target.Follow, "follow-ids", false, "prefer identities from this actor's stored writes")
+		fs.StringVar(&g.distances, "distances", "", "JSON execution ID distances to a code goal")
+	}
 	fs.StringVar(&g.modelIn, "model-in", "", "reuse an exploration graph")
 	fs.StringVar(&g.modelOut, "model-out", "", "explore untried interactions and save the graph")
 	fs.StringVar(&g.learn, "learn", "", "write candidate invariants after a successful training run")
@@ -28,6 +37,9 @@ func (g *guidance) configure(c *explore.Config, rec recording) error {
 		return errors.New("use a positive sample threshold and separate training and checking runs")
 	}
 	if err := g.loadModel(c); err != nil {
+		return err
+	}
+	if err := g.loadTargets(c); err != nil {
 		return err
 	}
 	var checks []explore.Property
