@@ -22,7 +22,8 @@ type Evidence struct {
 }
 
 func observations(e Event) (string, map[string]bool, error) {
-	if e.Outcome != nil && e.Outcome.Outcome != h.Stored {
+	// Back depends on stack history, which a source shape cannot capture.
+	if e.Step.Op == "back" || e.Outcome != nil && e.Outcome.Outcome != h.Stored {
 		return "", nil, ErrSkip
 	}
 	s := e.Step

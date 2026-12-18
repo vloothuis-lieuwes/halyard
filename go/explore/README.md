@@ -370,7 +370,7 @@ Review it and remove accidental rules before using it as a regression check.
 A pattern is a hypothesis, especially with a small or repetitive sample.
 
 Checking needs unanimous support and at least three examples by default
-(`-min-samples`). Unseen contexts and refusals are skipped. Inspect the
+(`-min-samples`). Unseen contexts, refusals and history-dependent back steps are skipped. Inspect the
 learned invariants execution count in coverage. Supply the same invariant
 file and threshold on replay. In Go, register Invariants.Learn on a new map
 for training, then Invariants.Check on a frozen copy for subsequent runs.

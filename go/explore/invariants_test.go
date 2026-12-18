@@ -43,6 +43,11 @@ func TestLearnCheck(t *testing.T) {
 	if err := m.Check(3).Check(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}
+	e.Step.Op = "back"
+	if err := m.Learn().Check(t.Context(), e); !errors.Is(err, ErrSkip) {
+		t.Fatal(err)
+	}
+	e.Step.Op = "refresh"
 	e.Outcome = &h.Outcome{Outcome: h.Refused}
 	if err := m.Check(3).Check(t.Context(), e); !errors.Is(err, ErrSkip) {
 		t.Fatal(err)
