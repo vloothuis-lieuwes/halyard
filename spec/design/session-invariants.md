@@ -32,3 +32,19 @@ shared queue. Finish the request and report its result to the queue.
 Before applying a response, check the owning session again, including
 after asynchronous fetches. A departed screen cannot replace the active
 page, move its focus or navigate it, even if the new path is identical.
+
+## Exploring completion order
+
+Run `npm test -- test/session.test.ts -t "bounded schedules"` in `ts`.
+After a first edit has been sent, the test enumerates every ordering of
+a second edit, its cancellation, a stream update, closing the screen and
+answering the first edit. Cancellation and the answer follow enqueueing.
+Closing follows the stream update and enqueueing. Each order runs with
+a refusal, a refused write requiring a failed refresh, and a virtual
+timeout followed by late success. There are no wall-clock sleeps.
+
+Each gate checks pending edits, display, focus and request count. Session
+notifications also catch transient loss of a stream update. On failure
+the test reruns with optional actions and gates removed and prints a
+smaller order if the same assertion still fails. Use the original test
+name with Vitest's -t filter to replay it.
