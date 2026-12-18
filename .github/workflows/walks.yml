@@ -1,0 +1,35 @@
+name: Nightly Halyard walks
+
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Compare seeded walks and verify harvested regressions
+        working-directory: go
+        env:
+          HALYARD_NIGHTLY: '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 -v -run '^TestWalkCampaign$' ./explore | tee "$RUNNER_TEMP/walks.log"
+      - name: Summarize detections
+        if: always()
+        shell: bash
+        run: |
+          if test -f "$RUNNER_TEMP/walks.log"; then
+            grep -E 'RUN   TestWalkCampaign/|detected on|distinct control transitions|FAIL' "$RUNNER_TEMP/walks.log" >> "$GITHUB_STEP_SUMMARY"
+          fi

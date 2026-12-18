@@ -238,7 +238,7 @@ func StoredInputs(id string) Property {
 		}
 		p, err := e.Client.Page(ctx, e.Before.Path)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: read stored inputs: %w", ErrDiverged, err)
 		}
 		if p == nil || p.Path != e.Before.Path {
 			return ErrDiverged
