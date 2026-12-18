@@ -232,3 +232,30 @@ reduction during shrinking respects the same reset and failure checks
 as step reduction. It tries the empty value then progressively longer
 prefixes, keeping the first reproduction. It does not guarantee a
 globally minimal input.
+
+## Generate paired journeys from a recording
+
+Use a disposable fixture and a reset hook. Select the comparisons that
+make sense for your application and read protected facts from durable state.
+
+```go
+for pair := range report.Trace.Pairs() {
+    if pair.Kind != "refresh" { continue }
+    _, err := cfg.Compare(ctx, pair.Control, pair.Variant, readLinks)
+    if errors.Is(err, explore.ErrDiverged) { continue }
+    if err != nil { return fmt.Errorf("step %d: %w", pair.Index+1, err) }
+}
+```
+
+- **refresh** inserts a refresh before an actor's stored or stale submit
+  when another actor wrote since its last interaction. The refreshed control
+  must store. The variant preserves the recorded outcome. Compare only
+  facts that should survive even if the stale write was refused.
+- **swap** exchanges adjacent stored writes by different actors. Use for
+  independent operations and read facts from a consistent principal.
+- **repeat** resubmits a stored action with the same edits as a new
+  interaction. Use only where a second invocation should be harmless.
+
+Each pair ends at the affected interaction. Infeasible replays (for example
+a form that closes after saving) can diverge. Count them separately.
+Generation is lazy so callers can cap the number of fixture resets.
