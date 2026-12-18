@@ -16,20 +16,6 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/explore"
 )
 
-// A recording describes the test, never its server, credentials, reset
-// command or permission to write.
-type recording struct {
-	Version      int    `json:"version"`
-	Start        string `json:"start"`
-	Actors       int    `json:"actors"`
-	Caps         string `json:"caps"`
-	Fresh        bool   `json:"fresh,omitempty"`
-	Concurrent   bool   `json:"concurrent,omitempty"`
-	FormProblems bool   `json:"formProblems,omitempty"`
-	Stream       bool   `json:"stream,omitempty"`
-	explore.Trace
-}
-
 func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -69,35 +55,15 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	}
 	fail := func(err error) int { fmt.Fprintln(stderr, terminalSafe(err.Error())); return 1 }
 	if replay {
-		data, err := os.ReadFile(fs.Arg(0))
-		if err != nil {
+		if err := rec.load(fs.Arg(0)); err != nil {
 			return fail(err)
-		}
-		if err = json.Unmarshal(data, &rec); err != nil {
-			return fail(err)
-		}
-		if rec.Version != 1 {
-			return fail(errors.New("unsupported trace version"))
 		}
 	}
-	if editAction != "" {
-		rec.Concurrent = true
-		explicitBudget := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "steps" || f.Name == "actors" && rec.Actors != 2 {
-				explicitBudget = true
-			}
-		})
-		if explicitBudget {
-			return fail(errors.New("concurrent forms use two actors and a fixed step count"))
-		}
-		rec.Actors = 2
+	if err := rec.configure(fs, editAction); err != nil {
+		return fail(err)
 	}
 	if rec.Concurrent && (rec.Actors != 2 || *reset == "" || !*write || *shrink != "" || corpusIn != "" || corpusOut != "") {
 		return fail(errors.New("concurrent forms require -write and -reset and set their own two actors and steps (no corpus or shrinking)"))
-	}
-	if rec.Actors < 1 || rec.Actors > 64 {
-		return fail(errors.New("expected 1 to 64 actors"))
 	}
 	caps, err := manifest.ParseCaps(rec.Caps)
 	if err != nil {
@@ -232,18 +198,4 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
-}
-
-func writeReport(path string, v any) error {
-	if path == "" {
-		return nil
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	err = enc.Encode(v)
-	return errors.Join(err, f.Close())
 }
