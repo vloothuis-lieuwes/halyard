@@ -1,12 +1,14 @@
 // Command halyard generates code from vocabulary manifests, bundles a
 // manifest source tree into one document, checks that a new manifest
 // version keeps its readers working, tests a live server against the HTTP
-// binding, and plays client scenarios.
+// binding, explores apps, replays traces and plays client scenarios.
 //
 //	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
 //	halyard bundle [-check] MANIFEST OUT
 //	halyard diff RELEASED CURRENT
 //	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
+//	halyard explore [-steps N] [-seed N] [-actors N] [-write] [-trace FILE] BASE-URL
+//	halyard replay [-write] TRACE BASE-URL
 //	halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
 package main
 
@@ -26,6 +28,8 @@ const usage = `usage:
   halyard diff RELEASED CURRENT
   halyard show [-ranges] [-props] [FILE]
   halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
+  halyard explore [-steps N] [-seed N] [-actors N] [-write] [-trace FILE] BASE-URL
+  halyard replay [-write] TRACE BASE-URL
   halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
 `
 
@@ -35,6 +39,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
+	case "explore", "replay":
+		return runExplore(args[0], args[1:], stdout, stderr)
 	case "gen":
 		return runGen(args[1:], stderr)
 	case "bundle":

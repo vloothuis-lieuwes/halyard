@@ -1,0 +1,55 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestExploreCLI(t *testing.T) {
+	base := fixtureServer(t, nil)
+	t.Setenv("HALYARD_TOKENS", "fixture-secret")
+	dir := t.TempDir()
+	trace := filepath.Join(dir, "recording.json")
+	cov := filepath.Join(dir, "coverage.json")
+	var out, stderr bytes.Buffer
+	args := []string{"explore", "-path", fixtureCounter + "/explore", "-steps", "15", "-seed", "42", "-stream", "-write", "-coverage", cov, "-trace", trace, base}
+	if n := run(args, &out, &stderr); n != 0 {
+		t.Fatal(n, stderr.String())
+	}
+	b, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(b, []byte("fixture-secret")) || bytes.Contains(b, []byte(base)) {
+		t.Fatal("trace includes client configuration")
+	}
+	var rec recording
+	if err = json.Unmarshal(b, &rec); err != nil || len(rec.Steps) != 15 || !strings.Contains(string(b), `"bump"`) {
+		t.Fatal(err, string(b))
+	}
+	if b, err = os.ReadFile(cov); err != nil || !json.Valid(b) {
+		t.Fatal("coverage", err)
+	}
+	if n := run([]string{"replay", trace, base}, &out, &stderr); n != 1 || !strings.Contains(stderr.String(), "disabled") {
+		t.Fatal(n, stderr.String())
+	}
+	if n := run([]string{"replay", "-write", trace, fixtureServer(t, nil)}, &out, &stderr); n != 0 {
+		t.Fatal(n, stderr.String())
+	}
+	if err = writeReport(trace, rec); !os.IsExist(err) {
+		t.Fatal("expected exclusive creation", err)
+	}
+}
+
+func TestExploreUsage(t *testing.T) {
+	for _, args := range [][]string{{"explore"}, {"replay", "one"}, {"explore", "-steps", "-1", "url"}, {"explore", "-confirm", "url"}, {"explore", "-shrink", "file", "url"}} {
+		var buf bytes.Buffer
+		if code := run(args, &buf, &buf); code != 2 {
+			t.Errorf("%v gave %d", args, code)
+		}
+	}
+}
