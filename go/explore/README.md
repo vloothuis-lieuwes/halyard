@@ -354,6 +354,47 @@ need a custom projection with Config.Compare. File and read-only inputs
 are excluded. This checks visible form state and cannot certify hidden
 effects or writes to other records.
 
+## Check metamorphic relations
+
+Describe which stored actions should lead to equivalent visible state.
+For example, on a disposable board with reversible archive and independent
+labels, save a plan as `relations.json`.
+
+```json
+{
+  "path": "/board",
+  "rules": [
+    {"kind":"undo", "action":"archive", "other":"undo"},
+    {"kind":"swap", "action":"star", "other":"tag"},
+    {"kind":"repeat", "action":"star"},
+    {"kind":"refresh", "action":"save"},
+    {"kind":"equivalent", "action":"finish", "other":"complete"}
+  ]
+}
+```
+
+```sh
+halyard replay -write -reset ./restore -relations relations.json walk.json "$BASE"
+```
+
+Use a normal recording with observed results. Only declare rules that
+apply to the application. Halyard generates prefixes at each matching
+stored write and resets before each replay. Undo appends a page action
+and compares against the pre-write state after a refresh. Swap exchanges
+adjacent writes in the declared order. Repeat resubmits the same edits as
+a new interaction. Refresh reloads just before the write. Equivalent
+substitutes an action with the same arguments. All ordinary permissions,
+confirmation settings and live offer checks still apply.
+
+The CLI compares the first reader's page at the specified path after
+both runs. It checks title, subject, lens, ordered blocks and markup
+boundaries and ignores versions and transport metadata. Use stable IDs.
+For domain-specific results use Config.CheckRelations with a Facts
+projection. The returned report retains the failing pair. Infeasible
+comparisons count separately. A rule with no completed comparisons makes
+the campaign inconclusive. Use CheckEdits for conflict handling where
+a stale refusal is a valid outcome that needs its own saved-state check.
+
 ## Discover candidate invariants
 
 ```sh
@@ -368,6 +409,9 @@ preserved untouched form inputs on the same path. The file records evidence
 counts and structural names. It omits actual field values. Keep it private.
 Review it and remove accidental rules before using it as a regression check.
 A pattern is a hypothesis, especially with a small or repetitive sample.
+
+Search and filter forms can change the number and shape of results, so
+query actions do not learn block counts or destination shapes.
 
 Checking needs unanimous support and at least three examples by default
 (`-min-samples`). Unseen contexts, refusals and history-dependent back steps are skipped. Inspect the

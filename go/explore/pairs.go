@@ -50,11 +50,14 @@ func (t Trace) Pairs() iter.Seq[Pair] {
 				}
 			}
 			lastWrite = i
-			again := s
-			again.Result, again.Focus, again.Choice, again.To = "", "", "", ""
-			if !yield(Pair{"repeat", i, prefix, prefix.Insert(i+1, again)}) {
+			if !yield(Pair{"repeat", i, prefix, prefix.Insert(i+1, s.repeat())}) {
 				return
 			}
 		}
 	}
+}
+
+func (s Step) repeat() Step {
+	s.Result, s.Focus, s.Choice, s.To = "", "", "", ""
+	return s
 }

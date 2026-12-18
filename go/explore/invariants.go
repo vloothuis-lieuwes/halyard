@@ -30,11 +30,16 @@ func observations(e Event) (string, map[string]bool, error) {
 	key := strings.Join([]string{shape(e.Before), strconv.Quote(s.Op), strconv.Quote(s.Action), strconv.Quote(s.Change), strconv.Quote(s.Field), s.Result}, " ")
 	a, b := e.Before, e.After
 	checks := map[string]bool{
-		"same path":               a.Path == b.Path,
-		"same subject":            a.Subject == b.Subject,
-		"same title":              a.Title == b.Title,
-		"same block count":        len(a.Blocks) == len(b.Blocks),
-		"destination " + shape(b): true,
+		"same path":    a.Path == b.Path,
+		"same subject": a.Subject == b.Subject,
+		"same title":   a.Title == b.Title,
+	}
+	// Filtering or searching can legitimately return zero, one or many
+	// results. Do not infer the result layout or cardinality from a query.
+	query := slices.ContainsFunc(a.Actions, func(act h.Action) bool { return act.ID == s.Action && action.IsQueryForm(&act) })
+	if !query {
+		checks["same block count"] = len(a.Blocks) == len(b.Blocks)
+		checks["destination "+shape(b)] = true
 	}
 	if a.Path == b.Path {
 		for _, m := range a.Markup {
@@ -104,7 +109,8 @@ func (m Invariants) Check(minSamples int) Property {
 			ok, applies := checks[name]
 			if strings.HasPrefix(name, "destination ") {
 				// A destination only holds if observed on every visit.
-				applies = count.Samples == m[key]["same path"].Samples
+				_, layout := checks["same block count"]
+				applies = layout && count.Samples == m[key]["same path"].Samples
 			}
 			if !applies {
 				continue

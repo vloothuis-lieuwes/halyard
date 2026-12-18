@@ -143,3 +143,24 @@ func TestInvariantCLI(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestRelationCLI(t *testing.T) {
+	dir := t.TempDir()
+	trace, plan := filepath.Join(dir, "recording"), filepath.Join(dir, "plan")
+	if err := os.WriteFile(trace, []byte(`{"version":1,"actors":1,"caps":"nav@1","start":"`+fixtureNav+`","steps":[{"action":"finish","result":"stored"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plan, []byte(`{"path":"`+fixtureLive+`","rules":[{"kind":"refresh","action":"finish"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	base := fixtureServer(t, nil)
+	if run([]string{"replay", "-write", "-relations", plan, trace, base}, &out, &out) == 0 {
+		t.Fatal("missing reset")
+	}
+	out.Reset()
+	// The navigation fixture has no mutable state.
+	if run([]string{"replay", "-write", "-reset", "/usr/bin/true", "-relations", plan, trace, base}, &out, &out) != 0 || !strings.Contains(out.String(), "1 comparisons passed") {
+		t.Fatal(out.String())
+	}
+}
