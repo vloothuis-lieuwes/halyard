@@ -1,0 +1,166 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strings"
+
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/explore"
+)
+
+// A recording describes the test, never its server, credentials, reset
+// command or permission to write.
+type recording struct {
+	Version int    `json:"version"`
+	Start   string `json:"start"`
+	Actors  int    `json:"actors"`
+	Caps    string `json:"caps"`
+	Fresh   bool   `json:"fresh,omitempty"`
+	Stream  bool   `json:"stream,omitempty"`
+	explore.Trace
+}
+
+func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var rec recording
+	var n int
+	if cmd == "explore" {
+		fs.IntVar(&n, "steps", 100, "interactions")
+		fs.Uint64Var(&rec.Seed, "seed", 1, "random seed")
+		fs.IntVar(&rec.Actors, "actors", 1, "independent interleaved clients")
+		fs.StringVar(&rec.Start, "path", "", "initial page (default shell home)")
+		fs.StringVar(&rec.Caps, "caps", "nav@1,many@1,edit@1", "comma-separated capabilities")
+		fs.BoolVar(&rec.Stream, "stream", false, "sample live streams as explicit steps")
+		fs.BoolVar(&rec.Fresh, "fresh", false, "compare frames with same-position fetches")
+	}
+	write := fs.Bool("write", false, "allow submits on a disposable fixture")
+	confirm := fs.Bool("confirm", false, "also accept confirmation prompts")
+	trace := fs.String("trace", "", "create a new trace file")
+	coverage := fs.String("coverage", "", "create a coverage JSON file")
+	reset := fs.String("reset", "", "fixture reset executable, run before every attempt")
+	shrink := fs.String("shrink", "", "reduce a failure into a new trace file (requires -reset)")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	replay := cmd == "replay"
+	if fs.NArg() != 1 && !replay || fs.NArg() != 2 && replay || *confirm && !*write || *shrink != "" && *reset == "" || n < 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	fail := func(err error) int { fmt.Fprintln(stderr, terminalSafe(err.Error())); return 1 }
+	if replay {
+		data, err := os.ReadFile(fs.Arg(0))
+		if err != nil {
+			return fail(err)
+		}
+		if err = json.Unmarshal(data, &rec); err != nil {
+			return fail(err)
+		}
+		if rec.Version != 1 {
+			return fail(errors.New("unsupported trace version"))
+		}
+	}
+	if rec.Actors < 1 || rec.Actors > 64 {
+		return fail(errors.New("expected 1 to 64 actors"))
+	}
+	caps, err := manifest.ParseCaps(rec.Caps)
+	if err != nil {
+		return fail(err)
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+	tokens := strings.Split(os.Getenv("HALYARD_TOKENS"), "\n")
+	if len(tokens) == 1 {
+		for len(tokens) < rec.Actors {
+			tokens = append(tokens, tokens[0])
+		}
+	}
+	if len(tokens) != rec.Actors {
+		return fail(errors.New("use one HALYARD_TOKENS line per actor or one shared token"))
+	}
+	// Reset before discovery so the executable can start the fixture too.
+	var restore func(context.Context) error
+	if *reset != "" {
+		restore = func(ctx context.Context) error {
+			proc := exec.CommandContext(ctx, *reset)
+			proc.Stderr = stderr
+			return proc.Run()
+		}
+		if err := restore(ctx); err != nil {
+			return fail(fmt.Errorf("reset: %w", err))
+		}
+	}
+	cfg, err := explore.HTTP(ctx, fs.Arg(fs.NArg()-1), caps, tokens...)
+	if err != nil {
+		return fail(err)
+	}
+	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
+	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
+	var rep explore.Report
+	if replay {
+		rep, err = cfg.Replay(ctx, rec.Trace)
+	} else {
+		rep, err = cfg.Explore(ctx, rec.Seed, n)
+	}
+	rec.Version, rec.Trace = 1, rep.Trace
+	cov := rep.Coverage
+	fmt.Fprintf(stdout, "seed %d, %d steps, %d page shapes, %d action families, %d transitions, results %s\n",
+		rec.Seed, len(rec.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
+	if err != nil {
+		fmt.Fprintln(stderr, terminalSafe(err.Error()))
+	}
+	if *trace == "" && rep.Failure != "" && !replay {
+		*trace = fmt.Sprintf("failure-%d.json", rec.Seed)
+	}
+	if e := writeReport(*trace, rec); e != nil {
+		return fail(e)
+	}
+	if *trace != "" {
+		fmt.Fprintf(stdout, "trace %q\n", *trace)
+	}
+	if e := writeReport(*coverage, cov); e != nil {
+		return fail(e)
+	}
+	if *shrink != "" && rep.Failure != "" {
+		cfg.Reset = restore
+		reduced, e := cfg.Shrink(ctx, rep)
+		if e != nil {
+			return fail(e)
+		}
+		rec.Trace = reduced
+		if e = writeReport(*shrink, rec); e != nil {
+			return fail(e)
+		}
+		fmt.Fprintf(stdout, "reduced to %d steps in %s\n", len(rec.Steps), *shrink)
+	}
+	if err != nil {
+		return 1
+	}
+	return 0
+}
+
+func writeReport(path string, v any) error {
+	if path == "" {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(f)
+	enc.SetIndent("", "  ")
+	err = enc.Encode(v)
+	return errors.Join(err, f.Close())
+}

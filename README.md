@@ -36,7 +36,7 @@ never carry information.
 | `go/domain/` | Rules both sides run: pages, actions and forms, frames, manifests, the baseline types. |
 | `go/client/` | HTTP client, [page session](spec/design/session-invariants.md), navigation and regions, inputs, the outline. |
 | `go/server/` | HTTP server helpers, and fitting responses to a client's caps. |
-| `go/cmd/`, `go/gen/`, `go/vectors/` | The `halyard` tool (gen, bundle, diff, conform, scenarios), code generation, the shared vectors. |
+| `go/cmd/`, `go/gen/`, `go/vectors/` | The `halyard` tool (gen, bundle, diff, conform, explore, replay, scenarios), code generation, the shared vectors. |
 | `go/client/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. A Git install of this repository exports it as `@sourcehaven/halyard/lit`, `@sourcehaven/halyard/lit/app` and `@sourcehaven/halyard/lit/style.css`; install `lit` alongside. |
@@ -263,6 +263,23 @@ Elixir one:
 cd elixir && MIX_ENV=test mix run test/conform/server.exs
 cd go && go run ./cmd/halyard conform -fixture -load 1 http://127.0.0.1:4100
 ```
+
+## Testing applications
+
+`halyard explore` walks an app from its shell home. It chooses among the
+actions on the current page, generates inputs and checks the pages, frames
+and outcomes it receives. By default it browses without submitting.
+
+```sh
+cd go
+go run ./cmd/halyard explore -seed 42 -steps 100 -trace walk.json "$BASE"
+go run ./cmd/halyard replay walk.json "$BASE"
+```
+
+On a disposable fixture, add `-write` to exercise submits. The
+[application testing guide](go/explore/README.md) covers coverage reports,
+fixture resets, shrinking, multiple actors, Go properties and the
+[Rela Sail Atlas example](go/explore/atlas_test.go).
 
 ## Client scenarios
 

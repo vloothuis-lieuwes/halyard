@@ -1,0 +1,286 @@
+// Package explore runs seeded walks and replayable stateful properties against
+// Halyard apps. Each actor has its own screen stack, queue and last read.
+// Steps interleave deterministically, including writes from stale screens.
+package explore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"time"
+
+	h "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/server"
+)
+
+// Filter selects offered steps before the driver generates input values.
+type Filter func(*h.Page, Step) bool
+
+// InputGenerator supplies an input in the shape accepted by action.QueryValues.
+// Return false to fall back to the built-in generator.
+type InputGenerator func(*rand.Rand, *h.Page, action.FormInput) (any, bool)
+
+// SubmitGenerator supplies vocabulary-specific values for non-form submits.
+type SubmitGenerator func(*rand.Rand, *h.Page, Step) h.SubmitValues
+
+// Config is reusable. All actors start at Start (default Home).
+type Config struct {
+	Clients           []session.Client
+	Home, Start, Menu string
+	Catalog           *manifest.Catalog // nil means baseline
+	Caps              manifest.Caps
+	Write             bool // permit submits
+	Confirm           bool // accept confirmation prompts when Write is set
+	Fresh             bool // compare frame results to same-position reads
+	Stream            bool // include stream snapshots as scheduled steps
+	// Allow filters offered actions during generation and replay.
+	Allow Filter
+	// Generate overrides a form input. Return false to use the default.
+	Generate InputGenerator
+	// SubmitValues supplies vocabulary-specific values for non-form submits.
+	SubmitValues SubmitGenerator
+	// Properties creates fresh checks, including any model state, per run.
+	Properties func() []Property
+	// Reset restores the fixture before every run, including shrink trials.
+	Reset func(context.Context) error
+}
+
+type Property struct {
+	Name  string
+	Check func(context.Context, Event) error
+}
+
+// Event is one completed interaction. Pages are immutable. After is the
+// visible destination, which can differ from the page that received a write.
+type Event struct {
+	Step          Step
+	Before, After *h.Page
+	Outcome       *h.Outcome
+	Client        session.Client
+}
+
+// Step identifies an offered action or a client operation (back, menu, refresh, stream).
+// Actor is zero based. Change names the one input of an autosave.
+type Step struct {
+	Actor    int            `json:"actor,omitempty"`
+	Op       string         `json:"op,omitempty"`
+	Action   string         `json:"action,omitempty"`
+	Subject  string         `json:"subject,omitempty"`
+	Subjects []string       `json:"subjects,omitempty"`
+	Target   string         `json:"target,omitempty"`
+	Field    string         `json:"field,omitempty"`
+	Change   string         `json:"change,omitempty"`
+	Lookup   string         `json:"lookup,omitempty"` // stop at a failed relation lookup
+	Values   h.SubmitValues `json:"values,omitempty"`
+	// Recorded observations guard replay and rebind generated identities.
+	From   string `json:"from,omitempty"`
+	Result string `json:"result,omitempty"`
+	Focus  string `json:"focus,omitempty"`
+	Choice string `json:"choice,omitempty"`
+	To     string `json:"to,omitempty"`
+}
+
+type Trace struct {
+	Seed  uint64 `json:"seed"`
+	Steps []Step `json:"steps"`
+}
+
+type Report struct {
+	Trace    Trace
+	Coverage Coverage
+	Failure  string // stable property or check name, empty for an invalid trace
+}
+
+// HTTP discovers the shell and vocabulary. Use one token per actor, including
+// an empty string for anonymous access. No credentials enter the trace.
+func HTTP(ctx context.Context, base string, caps manifest.Caps, tokens ...string) (Config, error) {
+	c := Config{Caps: caps}
+	if len(tokens) == 0 {
+		tokens = []string{""}
+	}
+	for i, token := range tokens {
+		cl, err := client.New(base, &http.Client{Timeout: 30 * time.Second}, token)
+		if err != nil {
+			return c, err
+		}
+		cl.SetCaps(caps)
+		c.Clients = append(c.Clients, cl)
+		if i != 0 {
+			continue
+		}
+		sh, err := cl.Shell(ctx)
+		if err != nil {
+			return c, err
+		}
+		c.Home, c.Menu = sh.Home, sh.Menu
+		if c.Home == "" {
+			c.Home = "/"
+		}
+		ms, err := cl.Manifests(ctx)
+		if err != nil {
+			return c, err
+		}
+		if len(ms) == 0 || ms[0].Vocabulary != manifest.BaselineVocabulary {
+			return c, errors.New("missing baseline manifest")
+		}
+		c.Catalog, err = manifest.NewCatalog(ms[1:]...)
+		if err != nil {
+			return c, err
+		}
+		if issues := server.CheckShell(c.Catalog, c.Caps, sh); len(issues) > 0 {
+			return c, errors.New(issues[0])
+		}
+	}
+	return c, nil
+}
+
+type actor struct {
+	client session.Client
+	queue  *session.Queue
+	screen *session.Session
+	stack  []h.Screen
+}
+
+func (a *actor) close() {
+	if a.screen != nil {
+		a.screen.Close()
+	}
+	a.queue.Close()
+}
+
+func (a *actor) current() *h.Page { return a.screen.Snapshot().Confirmed }
+
+type run struct {
+	Config
+	report   Report
+	rng      *rand.Rand
+	bindings map[string]string
+}
+
+// Explore chooses an actor and a least-visited action family at each step.
+// The report includes a failing step even when the interaction returns an error.
+func (c Config) Explore(ctx context.Context, seed uint64, steps int) (Report, error) {
+	return c.walk(ctx, Trace{Seed: seed}, steps, false)
+}
+
+// Replay resolves each step on the current page. It never invokes a generator.
+func (c Config) Replay(ctx context.Context, t Trace) (Report, error) {
+	return c.walk(ctx, t, len(t.Steps), true)
+}
+
+func (c Config) walk(ctx context.Context, t Trace, n int, replay bool) (Report, error) {
+	var zero Report
+	if n < 0 || len(c.Clients) == 0 {
+		return zero, errors.New("need clients and a nonnegative step count")
+	}
+	if c.Start == "" {
+		c.Start = c.Home
+	}
+	if !h.ValidPath(c.Start) || !h.ValidPath(c.Home) {
+		return zero, errors.New("invalid start or home")
+	}
+	if c.Catalog == nil {
+		c.Catalog = manifest.BaselineCatalog()
+	}
+	if c.Reset != nil {
+		if err := c.Reset(ctx); err != nil {
+			return zero, fmt.Errorf("reset: %w", err)
+		}
+	}
+	r := run{Config: c, rng: rand.New(rand.NewPCG(t.Seed, 0)), bindings: map[string]string{}}
+	r.report.Trace.Seed = t.Seed
+	r.report.Coverage = newCoverage()
+	var checks []Property
+	if c.Properties != nil {
+		checks = c.Properties()
+		names := map[string]bool{}
+		for _, check := range checks {
+			if check.Name == "" || names[check.Name] || check.Check == nil {
+				return zero, errors.New("properties require unique names and checks")
+			}
+			names[check.Name] = true
+		}
+	}
+	actors := make([]*actor, len(c.Clients))
+	for i, cl := range c.Clients {
+		a := &actor{client: cl, queue: session.NewQueue(cl, session.QueueOptions{}), stack: []h.Screen{{Path: c.Start}}}
+		actors[i] = a
+		defer a.close()
+		if err := r.load(ctx, a); err != nil {
+			return r.report, fmt.Errorf("actor %d start: %w", i, err)
+		}
+		r.report.Coverage.Pages[shape(a.current())]++
+	}
+	for i := range n {
+		if err := ctx.Err(); err != nil {
+			return r.report, err
+		}
+		var s Step
+		if replay {
+			s = r.resolve(t.Steps[i])
+		} else {
+			s.Actor = r.rng.IntN(len(actors))
+		}
+		if s.Actor < 0 || s.Actor >= len(actors) {
+			return r.report, fmt.Errorf("step %d: invalid actor", i+1)
+		}
+		a := actors[s.Actor]
+		p := a.current()
+		res, err := action.NewResolver(p)
+		if err != nil {
+			return r.report, err
+		}
+		options := r.offers(p, res, s.Actor, len(a.stack) > 1)
+		var move offer
+		if replay {
+			if s.From != "" && s.From != p.Path {
+				return r.report, fmt.Errorf("%w at step %d: unexpected page", ErrDiverged, i+1)
+			}
+			r.rebindInputs(res, &s)
+			move, err = match(options, s)
+		} else {
+			move, s, err = r.choose(ctx, a, p, res, options)
+		}
+		if err != nil {
+			if s.Lookup != "" {
+				s.From = p.Path
+				r.report.Trace.Steps = append(r.report.Trace.Steps, s)
+				r.report.Failure = signature(move, err)
+			}
+			return r.report, fmt.Errorf("step %d on %s: %w", i+1, p.Path, err)
+		}
+		s.From = p.Path
+		r.report.Trace.Steps = append(r.report.Trace.Steps, s)
+		out, err := r.perform(ctx, a, res, move, s)
+		if err != nil {
+			if !errors.Is(err, ErrDiverged) {
+				r.report.Failure = signature(move, err)
+			}
+			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
+		}
+		s.observe(out)
+		r.report.Trace.Steps[i] = s
+		if replay {
+			prev := t.Steps[i]
+			if prev.Result != "" && prev.Result != s.Result {
+				return r.report, fmt.Errorf("%w at step %d: expected %s, got %s", ErrDiverged, i+1, prev.Result, s.Result)
+			}
+			r.bind(prev, s)
+		}
+		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
+		r.report.Coverage.record(move, e)
+		for _, check := range checks {
+			if err := check.Check(ctx, e); err != nil {
+				r.report.Failure = "property/" + check.Name
+				return r.report, fmt.Errorf("step %d: %s: %w", i+1, check.Name, err)
+			}
+		}
+	}
+	return r.report, nil
+}

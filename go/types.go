@@ -256,6 +256,11 @@ const (
 	CodeNeedsInput = "needs_input"
 )
 
+// SubmitValues maps form input names to strings, booleans or lists of
+// strings (spec 6.5). Gestures and vocabularies define their own keys
+// and JSON values (spec 7). The alias preserves existing map callers.
+type SubmitValues = map[string]any
+
 // Submit is a request to perform an action.
 type Submit struct {
 	Path          string            `json:"path"`
@@ -264,7 +269,7 @@ type Submit struct {
 	Subject       string            `json:"subject,omitempty"`
 	Target        string            `json:"target,omitempty"`
 	Field         string            `json:"field,omitempty"`
-	Values        map[string]any    `json:"values,omitempty"`
+	Values        SubmitValues      `json:"values,omitempty"`
 	Preconditions map[string]string `json:"preconditions,omitempty"`
 	// Stack is the client's stack (spec 10.1). Read it with Screens.
 	Stack Stack `json:"stack,omitempty"`

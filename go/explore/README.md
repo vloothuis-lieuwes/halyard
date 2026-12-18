@@ -1,0 +1,160 @@
+# Testing a Halyard app
+
+Use `halyard explore` to find sequences of actions in a running app.
+Use `explore.Config` in a Go test to say what should hold after each step.
+Both paths use the Go client's action resolver, session, submit queue and
+navigation stack. They work with servers written in any language.
+
+## Walk, record and replay
+
+From `go/`, with `BASE` set to the Halyard API base URL, build the CLI and
+record a walk.
+
+```sh
+go build -o /tmp/halyard ./cmd/halyard
+/tmp/halyard explore -steps 100 -seed 42 -trace walk.json -coverage coverage.json "$BASE"
+/tmp/halyard replay walk.json "$BASE"
+```
+
+The default start is the shell's home. Use `-path` to start at a specific
+screen. The default `-caps` is `nav@1,many@1,edit@1` plus the baseline.
+Use `-caps ''` for the baseline alone. Set `HALYARD_TOKENS` to a bearer token
+or one token per actor, separated by newlines. Actors share the first
+actor's shell and vocabulary.
+
+**Use a disposable fixture with external effects disabled for writes.**
+The default walk follows navigation and query forms. `-write` allows any
+offered submit without a confirmation prompt. `-confirm` together with
+`-write` also accepts prompts, including deletion. Replay requires the same
+permissions on the command line. Review recordings before replaying them.
+They contain paths, IDs and generated input values, which may be sensitive.
+They omit the base URL, credentials and reset command. Output files are
+created with mode 0600 and existing files are never replaced.
+
+```sh
+/tmp/halyard explore -write -fresh -actors 2 -steps 500 -seed 42 \
+  -reset ./restore-fixture -trace run.json -shrink reduced.json "$BASE"
+/tmp/halyard replay -write -reset ./restore-fixture reduced.json "$BASE"
+```
+
+The second command applies when the first found and reduced a failure.
+The reset executable takes no arguments. It must restore the same starting
+data, clear side effects and wait for the server to be ready at the same
+URL. The CLI runs it before discovery and each shrink trial. The shrinker
+first checks reproducibility, then removes chunks and individual steps.
+It keeps a removal only if the same named property or driver check fails.
+It does not minimize individual input values. A passing run exits 0,
+failures and infeasible replays exit 1, and usage errors exit 2. On a
+step check failure without `-trace`, explore creates `failure-SEED.json`.
+
+A seed reproduces choices given the same ordered responses. A trace records
+the actual actor, action, subject, target, edits and result. Replay resolves
+the action again, recomputes preconditions and follows the current server's
+navigation. It checks recorded source paths and outcome codes. A missing
+action, changed outcome or impossible input reports divergence. Generated
+IDs returned in focus, choice or destination can be rebound on replay,
+including qualified choices such as `type:id`. References embedded in free
+text or opaque app-specific encodings need a deterministic fixture.
+
+## What gets exercised
+
+- The driver groups actions by page structure, action, class, field, form
+  inputs or drop zone. It prefers the least visited groups and randomizes
+  ties and subjects. Coverage counts these groups, page shapes, outcomes
+  and transitions. It measures observed behaviour, not a percentage of all
+  possible app states.
+- The resolver supplies page, markup, block, mark and field actions. The
+  driver can submit individual or grouped drops, bulk selections, forms
+  and one-input autosaves. It follows `needs_input` tasks, dismissal,
+  back and menu navigation. Regions use ordinary screen navigation.
+- Input generation samples text, dates, numbers, booleans, choices,
+  multichoices and labelled blocks from relation sources. It preserves
+  readonly values and skips a form if required values cannot be supplied.
+  Pattern matching uses Go regular expressions on a bounded sample set.
+  Use a generator for domain formats. The walk does not synthesize uploads,
+  quote selections or platform-specific vocabulary actions.
+- Each actor has its own queue, stack and last read. `-actors 2` interleaves
+  whole interactions, so a second actor can write from an older screen.
+  This tests stale reads and per-field concurrency. It does not race HTTP
+  requests. `-stream` schedules a single stream snapshot as a step, falling
+  back to a fetch on static pages. There are no background subscriptions.
+- Checks include page structure, manifest and caps compatibility, outcome
+  consistency and applicable frame validation. `-fresh` compares the
+  confirmed page with a fresh fetch at the same position after a frame.
+  Use it when the server gives stable representations. A refusal is an
+  observation. Decide in a property which refusals violate the app's rules.
+
+## Write a property
+
+For example, on a stable fixture where no other user can change the page,
+an offered action becoming unknown is suspicious.
+
+```go
+cfg.Properties = func() []explore.Property {
+    return []explore.Property{{
+        Name: "offered actions resolve",
+        Check: func(ctx context.Context, e explore.Event) error {
+            if e.Outcome != nil {
+                for _, problem := range e.Outcome.Refused {
+                    if problem.Code == "unknown_action" {
+                        return fmt.Errorf("%s on %s", e.Step.Action, e.Before.Path)
+                    }
+                }
+            }
+            return nil
+        },
+    }}
+}
+report, err := cfg.Explore(t.Context(), 42, 100)
+if err != nil {
+    t.Fatalf("%v\n%+v", err, report.Trace)
+}
+```
+
+Create `cfg` with `explore.HTTP` or supply session clients directly. Use
+`Allow` to limit action families, `Generate` for typed inputs and
+`SubmitValues` for vocabulary-specific submit values. A check can use
+`e.Client.Page` to read another view. Treat events as immutable. Keep
+model state inside the property factory so each replay starts clean.
+Set `cfg.Reset` and call `cfg.Shrink(ctx, report)` on failure. Keep the
+returned trace with the same checks and replay it using `cfg.Replay`.
+[The tests](explore_test.go) include shrinking an injected failure across
+changing IDs and replaying two actors' conflicting autosaves.
+
+## Rela Sail with the Atlas demo
+
+[The reference test](atlas_test.go) creates a task, checks its title,
+models two actors' status and priority edits, compares baseline and richer
+views, expects a stale refusal on a conflicting write and checks stream
+convergence. It runs only with `HALYARD_DISPOSABLE_ATLAS` set to a disposable
+Sail Halyard API. Both actors use the demo principal.
+
+[The runner](../../tools/atlas_explore.py) starts a temporary PostgreSQL
+cluster with a private Unix socket. It restores a trusted demo dump into
+three separate databases for the properties, generated walk and replay.
+Each gets a separate copy of the project and a loopback Sail process.
+The runner removes the temporary cluster on exit and keeps the recordings
+and coverage in a new output directory. It requires Python 3, Go and the
+matching PostgreSQL tools on PATH. Use a demo with external integrations
+disabled.
+
+From the Halyard repository root, set `SAIL` to the Rela Sail checkout,
+`PROJECT` to a converted Atlas demo with Sail's `docs/atlas-demo.patch`
+applied once, and `DEMO_DB` to its demo database name.
+
+```sh
+(cd "$SAIL" && go build -tags postgres -o /tmp/rela-sail-test ./cmd/rela-sail)
+pg_dump -Fc -f /tmp/atlas-demo.dump "$DEMO_DB"
+python3 tools/atlas_explore.py --sail /tmp/rela-sail-test \
+  --project "$PROJECT" --dump /tmp/atlas-demo.dump --out /tmp/atlas-run
+```
+
+The defaults are `--user usr_demo_nieuws --seed 42 --steps 150`. Use a
+fresh output directory for each run. Keep the dump and recordings private.
+
+For the [concurrent relation edit regression](atlas_relations_test.go), use
+the same command with `--check-relations` in place of `--out /tmp/atlas-run`.
+It runs only that test on a fresh fixture. Two actors open the same task
+edit form. One adds a link, then the other renames the task. The control
+refreshes before renaming. Both cases check the links after each step.
+The older form may also receive a stale refusal without losing the link.
