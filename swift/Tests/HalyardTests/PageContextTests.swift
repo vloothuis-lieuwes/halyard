@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Halyard
@@ -275,4 +276,46 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
         try await Task.sleep(for: .milliseconds(2))
     }
     Issue.record("condition not met")
+}
+
+private struct MoveFixture: Decodable {
+    struct Step: Decodable { let action, subject, target: ID }
+    struct Case: Decodable {
+        let name, lane, detail: String
+        let answer: Outcome
+    }
+    let page: Page
+    let step: Step
+    let cases: [Case]
+}
+
+@MainActor @Test func differentialMoves() async throws {
+    let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../../spec/client-moves.json")
+    let fixture = try JSONDecoder().decode(MoveFixture.self, from: Data(contentsOf: source))
+    var rows: [[String]] = []
+    for scenario in fixture.cases {
+        let client = StubClient(fixture.page)
+        await client.set(outcome: scenario.answer, gone: false)
+        let (c, _) = try await context(client)
+        let step = fixture.step
+        let move = try action(c, step.action)
+        c.perform(move, subject: step.subject)
+        let target = try #require(c.targets?.targets.first { $0.id == step.target })
+        c.perform(move, subject: step.subject, target: target.id)
+        try await until { await client.submits.count == 1 && c.session.pending.isEmpty }
+        let sent = try #require(await client.submits.first)
+        let lane = try #require(c.session.page?.markup?.first { $0.start == sent.subject })
+        let detail = c.session.problems.first?.detail ?? ""
+        let label = try #require(c.session.page?.blocks.first?.label)
+        let expected = scenario.answer.frame?.page?.blocks.first?.label ?? fixture.page.blocks[0].label
+        let row = [scenario.name, sent.path, sent.position, sent.action.string, sent.subject?.string ?? "",
+                   sent.target?.string ?? "", lane.id.string, detail, label]
+        rows.append(row)
+        #expect(row == [scenario.name, fixture.page.path, fixture.page.position, step.action.string, step.subject.string,
+                        step.target.string, scenario.lane, scenario.detail, expected])
+    }
+    if let dir = ProcessInfo.processInfo.environment["HALYARD_DIFF_DIR"] {
+        try JSONEncoder().encode(rows).write(to: URL(fileURLWithPath: dir).appendingPathComponent("swift.json"))
+    }
 }
