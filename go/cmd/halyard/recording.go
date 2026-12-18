@@ -23,12 +23,16 @@ type recording struct {
 	explore.Trace
 }
 
-func (rec *recording) load(path string) error {
+func readReport(path string, v any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	if err = json.Unmarshal(data, rec); err != nil {
+	return json.Unmarshal(data, v)
+}
+
+func (rec *recording) load(path string) error {
+	if err := readReport(path, rec); err != nil {
 		return err
 	}
 	if rec.Version != 1 {
@@ -69,4 +73,27 @@ func writeReport(path string, v any) error {
 	enc.SetIndent("", "  ")
 	err = enc.Encode(v)
 	return errors.Join(err, f.Close())
+}
+
+// loadModel restores the exploration graph separately from recorded steps.
+func (g *guidance) loadModel(c *explore.Config) error {
+	if g.modelIn != "" || g.modelOut != "" {
+		c.Model = explore.Model{}
+		if g.modelIn != "" {
+			if err := readReport(g.modelIn, &c.Model); err != nil {
+				return err
+			}
+			if c.Model == nil {
+				return errors.New("expected an exploration graph")
+			}
+		}
+	}
+	return nil
+}
+
+func (g *guidance) save(c explore.Config) error {
+	if err := writeReport(g.modelOut, c.Model); err != nil {
+		return err
+	}
+	return writeReport(g.learn, g.rules)
 }

@@ -98,10 +98,9 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
-	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
+	cfg.Write, cfg.Confirm = *write, *confirm
 	rec.FormProblems = rec.FormProblems || *problems
-	if err := guide.configure(&cfg, rec.FormProblems); err != nil {
+	if err := guide.configure(&cfg, rec); err != nil {
 		return fail(err)
 	}
 	if *feedback != "" {
@@ -159,13 +158,8 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
 	}
-	if err == nil && guide.modelOut != "" {
-		if e := writeReport(guide.modelOut, cfg.Model); e != nil {
-			return fail(e)
-		}
-	}
-	if err == nil && guide.learn != "" {
-		if e := writeReport(guide.learn, guide.rules); e != nil {
+	if err == nil {
+		if e := guide.save(cfg); e != nil {
 			return fail(e)
 		}
 	}
