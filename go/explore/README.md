@@ -270,3 +270,48 @@ For example a normal form with input p:points needs /values/p:points.
 Names use JSON pointer escaping. General errors and non-form actions
 do not count as executions. This optional usability check is stricter
 than the fallback display allowed in section 8 of the protocol.
+
+## Guide exploration with application coverage
+
+Use an isolated, instrumented application. Set Config.Feedback in Go or
+pass a trusted local executable to `-feedback` on explore or replay.
+The CLI calls it without arguments after loading all initial pages and
+after each successful step including its checks. Print a JSON array of
+stable, nonempty execution IDs hit so far to stdout, for example
+`["edit.go:81-84","save:conflict:true"]`. Use stderr for diagnostics.
+Errors stop the walk and leave the corpus unchanged. The executable
+path stays out of recordings and must be provided again on replay.
+
+For example, if the test application atomically publishes a cumulative
+Istanbul coverage JSON file after each request, this executable reports
+each taken branch arm separately.
+
+```python
+#!/usr/bin/env python3
+import json, os
+with open(os.environ["COVERAGE_FILE"]) as f:
+    files = json.load(f)
+print(json.dumps([f"{path}:{branch}:{arm}"
+                  for path, file in files.items()
+                  for branch, counts in file["b"].items()
+                  for arm, count in enumerate(counts) if count]))
+```
+
+```sh
+halyard explore -feedback ./branches -coverage first.json -corpus-out seeds.json -seed 1 "$BASE"
+# Restore the same fixture and reset its counters before the next run.
+halyard explore -feedback ./branches -coverage second.json -corpus-in seeds.json -corpus-out next.json -seed 2 "$BASE"
+```
+
+The coverage report's `code` object maps IDs first seen after startup to
+the one-based step that first reached them. When both pools have eligible
+prefixes, Extend picks between UI and code with equal probability. Each
+distinct code prefix gets one chance regardless of how many IDs it covers.
+Without feedback, code prefixes are ignored. Use a separate corpus per
+instrumented build and keep it private. Each ID stores a prefix in the
+JSON file, so filter out dependencies and keep runs short.
+
+Instrumentation determines what an ID means. Go statement ranges cannot
+measure every branch. Supply live snapshots during the walk, since an
+exit-only profile arrives too late. Background work and property reads can
+also register hits. Use comparisons or properties to establish correctness.

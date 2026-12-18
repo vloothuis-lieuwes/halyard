@@ -46,6 +46,7 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&rec.Stream, "stream", false, "sample live streams as explicit steps")
 		fs.BoolVar(&rec.Fresh, "fresh", false, "compare frames with same-position fetches")
 	}
+	feedback := fs.String("feedback", "", "executable printing cumulative execution IDs as a JSON string array")
 	problems := fs.Bool("form-problems", false, "require field-specific form refusals to name an input")
 	write := fs.Bool("write", false, "allow submits on a disposable fixture")
 	confirm := fs.Bool("confirm", false, "also accept confirmation prompts")
@@ -117,6 +118,24 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	if rec.FormProblems {
 		cfg.Properties = func() []explore.Property { return []explore.Property{explore.FormProblems()} }
 	}
+	if *feedback != "" {
+		cfg.Feedback = func(ctx context.Context) ([]string, error) {
+			proc := exec.CommandContext(ctx, *feedback)
+			proc.Stderr = stderr
+			data, err := proc.Output()
+			if err != nil {
+				return nil, err
+			}
+			var ids []string
+			if err = json.Unmarshal(data, &ids); err != nil {
+				return nil, err
+			}
+			if ids == nil {
+				return nil, errors.New("expected a feedback array")
+			}
+			return ids, nil
+		}
+	}
 	var rep explore.Report
 	corpus := explore.Corpus{}
 	if corpusIn != "" || corpusOut != "" {
@@ -144,6 +163,9 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	cov := rep.Coverage
 	fmt.Fprintf(stdout, "seed %d, %d steps, %d page shapes, %d action families, %d transitions, results %s\n",
 		rec.Seed, len(rec.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
+	if *feedback != "" {
+		fmt.Fprintf(stdout, "%d execution IDs beyond startup\n", len(cov.Code))
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, terminalSafe(err.Error()))
 	}

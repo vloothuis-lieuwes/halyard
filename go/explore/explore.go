@@ -39,6 +39,8 @@ type Config struct {
 	Confirm           bool // accept confirmation prompts when Write is set
 	Fresh             bool // compare frame results to same-position reads
 	Stream            bool // include stream snapshots as scheduled steps
+	// Feedback optionally samples instrumented application code.
+	Feedback Feedback
 	// Allow filters offered actions during generation and replay.
 	Allow Filter
 	// Generate overrides a form input. Return false to use the default.
@@ -160,6 +162,7 @@ type run struct {
 	Config
 	report   Report
 	rng      *rand.Rand
+	seenCode map[string]bool
 	bindings map[string]string
 }
 
@@ -217,6 +220,13 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			return r.report, fmt.Errorf("actor %d start: %w", i, err)
 		}
 		r.report.Coverage.Pages[shape(a.current())]++
+	}
+	if c.Feedback != nil {
+		r.seenCode = map[string]bool{}
+		r.report.Coverage.Code = map[string]int{}
+		if err := r.sample(ctx, 0, hits); err != nil {
+			return r.report, err
+		}
 	}
 	for i := range n {
 		if err := ctx.Err(); err != nil {
@@ -306,6 +316,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 				r.report.Failure = "property/" + check.Name
 				return r.report, fmt.Errorf("step %d: %s: %w", i+1, check.Name, err)
 			}
+		}
+		if err := r.sample(ctx, i+1, hits); err != nil {
+			return r.report, err
 		}
 	}
 	return r.report, nil

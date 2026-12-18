@@ -73,3 +73,42 @@ func TestCorpusCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedbackCLI(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "sample")
+	cov := filepath.Join(dir, "cov")
+	trace := filepath.Join(dir, "trace")
+	t.Setenv("FIRST", filepath.Join(dir, "first"))
+	if err := os.WriteFile(script, []byte(`#!/bin/sh
+if test -f "$FIRST"; then
+ echo '["init","save:yes"]'
+else
+ touch "$FIRST"
+ echo '["init"]'
+fi
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	args := []string{"explore", "-path", fixtureCounter + "/feedback", "-steps", "2", "-write", "-feedback", script, "-coverage", cov, "-trace", trace, fixtureServer(t, nil)}
+	if n := run(args, &out, &out); n != 0 {
+		t.Fatal(n, out.String())
+	}
+	data, err := os.ReadFile(cov)
+	if err != nil || !bytes.Contains(data, []byte(`"save:yes": 1`)) || bytes.Contains(data, []byte(`"init"`)) {
+		t.Fatal(err, string(data))
+	}
+	data, err = os.ReadFile(trace)
+	if err != nil || bytes.Contains(data, []byte(script)) {
+		t.Fatal(err, string(data))
+	}
+
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho null\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if n := run(args, &out, &out); n != 1 || !strings.Contains(out.String(), "expected a feedback array") {
+		t.Fatal(n, out.String())
+	}
+}
