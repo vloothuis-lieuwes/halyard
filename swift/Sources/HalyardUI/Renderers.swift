@@ -4,6 +4,9 @@ import SwiftUI
 
 let log = Logger(subsystem: "halyard", category: "render")
 
+/// Advisory draft presentation. Only the server decides what a save may change.
+public enum InputPresentation: Sendable { case hidden, required }
+
 /// The types a client draws and how. Caps come from here, so a client never
 /// claims a type it cannot draw.
 ///
@@ -17,6 +20,9 @@ let log = Logger(subsystem: "halyard", category: "render")
 @MainActor
 public struct Renderers {
     public let catalog: Catalog
+    /// Page actions that leave a region even for a query-only URL change.
+    public var fullPage: ((Action) -> Bool)?
+    public var formPresentation: ((Props, [String: JSONValue]) -> [String: InputPresentation]?)?
     var blocks: [String: (Block, PageContext) -> AnyView?] = [:]
     /// The block types whose view draws the block's controls itself, by name:
     /// whether it does so for a block, which needs props that decode.
@@ -349,6 +355,8 @@ struct RegionStyle {
 /// A block as a renderer sees it.
 @MainActor
 public struct BlockItem<P> {
+    /// The current page, for views that display related content.
+    public var page: Page? { context.session.page }
     public let block: Block
     public let props: P
     let context: PageContext
