@@ -459,7 +459,7 @@ func (m *model) crumbs() []string {
 		case p.snap.Err != nil:
 			crumbs = append(crumbs, T("Page not loaded"))
 		default:
-			crumbs = append(crumbs, Line(p.sess.Path()))
+			crumbs = append(crumbs, T("Loading…"))
 		}
 	}
 	return crumbs
