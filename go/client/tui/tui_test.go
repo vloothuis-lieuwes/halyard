@@ -819,3 +819,10 @@ func inputBlock(id, label string, props halyard.Props) halyard.Block {
 func formScope(id string) halyard.Scope {
 	return halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}
 }
+
+func TestLoadingCrumbUsesNoRoute(t *testing.T) {
+	m := model{stack: []*pageView{{}}}
+	if got := m.crumbs(); len(got) != 1 || got[0] != T("Loading…") {
+		t.Fatalf("loading title = %q", got)
+	}
+}
