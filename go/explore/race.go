@@ -14,6 +14,7 @@ import (
 // Facts should contain stable business values, excluding timestamps and tokens.
 type RaceResult struct {
 	Outcomes [2]string
+	Problems [2][]string
 	Facts    map[string]string
 }
 
@@ -44,6 +45,9 @@ func (c Config) CheckRace(ctx context.Context, prepare func(context.Context) ([2
 			errs[actor] = err
 			if err == nil {
 				runs[i].Outcomes[actor] = out.Outcome
+				for _, p := range out.Refused {
+					runs[i].Problems[actor] = append(runs[i].Problems[actor], p.Code)
+				}
 			}
 		}
 		if i < 2 {
