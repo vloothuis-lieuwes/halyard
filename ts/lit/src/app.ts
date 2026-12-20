@@ -205,28 +205,29 @@ export class HalyardAppElement extends LitElement {
 
   private syncNavigation(page: Page): void {
     const tools = this.navigationTools;
-    if (!tools || !this.tracker) return;
+    if (!tools || !this.tracker || !this.initialScreen || this.initialScreen !== this.nav?.current?.key) return;
     const panels: Page[] = [];
     const sources = [this.keyScreen()?.ctx];
     for (const st of this.tracker.regions) {
       if (!st.stack.length) continue;
       const ctx = this.regionViews.get(regionKey(st.region.id))?.ctx;
       if (!ctx?.session.page || ctx.session.path !== st.shown) return;
+      if (st.older?.session.page) panels.push(st.older.session.page);
       panels.push(ctx.session.page);
       sources.unshift(ctx);
     }
     const next = tools.restore(page, panels);
     if (next) {
       const entry = this.menuEntries().find(e => e.path === next && e.action.region && !e.action.confirm && !e.action.form && e.action.intent !== "task");
-      if (entry) { this.chooseEntry(entry); return; }
+      if (entry?.action.region && this.tracker.get(entry.action.region)) { this.chooseEntry(entry); return; }
       for (const ctx of sources) {
         if (!ctx?.resolver) continue;
         for (const b of ctx.resolver.page.blocks) {
           const a = ctx.blockActions(b.id).find(a => a.kind === "open" && a.region && !a.confirm && !a.form && a.intent !== "task" && ctx.resolver?.fill(a,b.id) === next);
-          if (a) { ctx.perform(a,b.id); return; }
+          if (a?.region && this.tracker.get(a.region)) { ctx.perform(a, b.id); return; }
         }
       }
-      if (!this.menu?.ctx.session.page && this.shell?.menu) return;
+      if (this.menu && !ready(this.menu.ctx)) return;
     }
     tools.visit(page, panels);
   }
@@ -1582,9 +1583,9 @@ export class HalyardAppElement extends LitElement {
   /** Follow the current page's block order and permissions. Replay the
    * offered action so leaving a dirty region uses the usual guard. */
   private adjacentRows(r: PaneRegion): TemplateResult | typeof nothing {
-    const source = this.keyScreen()?.ctx;
+    const source = r.depth > 1 ? this.regionViews.get(regionKey(r.id, true))?.ctx : this.keyScreen()?.ctx;
     const resolver = source?.resolver;
-    if (!source || !resolver || !r.shown || r.depth !== 1) return nothing;
+    if (!source || !resolver || !r.shown || !r.depth) return nothing;
     const rows = new Map<string, () => void>();
     for (const block of resolver.page.blocks) {
       if (source.inputPresentation(block.id) === "hidden") continue;
@@ -1620,6 +1621,7 @@ export class HalyardAppElement extends LitElement {
             </div>` : nothing}
             <header class="hy-region-header">
               <span class="hy-heading"><span class="hy-region-title">${t(title)}</span>${factsView(ctx)}</span>
+              ${!older && options?.placement === "overlay" && options.adjacent ? this.adjacentRows(r) : nothing}
               ${options?.placement === "overlay" && ctx.session.page ? options.tools?.(ctx.session.page, hostFor(ctx)) : nothing}
               ${tools ? nothing : close}
             </header>`
@@ -1663,7 +1665,6 @@ export class HalyardAppElement extends LitElement {
       this.trackProgress(!!this.client && !this.failure);
       return;
     }
-    if (s.entry.intent !== "task" && s.ctx.session.page) this.syncNavigation(s.ctx.session.page);
     const loading = !s.ctx.session.page && !s.ctx.session.gone;
     const sending = s.ctx.sending > 0 || [...this.regionViews.values()].some((v) => v.ctx.sending > 0);
     this.trackProgress(loading || sending, loading ? PROGRESS_MS : SUBMIT_PROGRESS_MS);
@@ -1674,6 +1675,7 @@ export class HalyardAppElement extends LitElement {
     if (under?.ctx.session.page && !under.ctx.session.gone) {
       this.reportMenu(`page ${under.ctx.session.page.path}`, menuPathProblems(under.ctx.session.page));
       this.syncMenu(menuOf(this.shell, under.ctx.session.page));
+      if (s === under) this.syncNavigation(under.ctx.session.page);
     }
     // A menu page is checked once per position it arrives at.
     const mp = this.menu?.ctx.session.page;
@@ -2428,7 +2430,8 @@ export class HalyardAppElement extends LitElement {
       const query = p.query.trim().toLocaleLowerCase();
       const matches = (label: string) => label.toLocaleLowerCase().includes(query);
       items.push(...this.navigationTools.recent().filter(i => matches(i.label)));
-      const ctx = this.keyScreen()?.ctx;
+      const visible = [...this.regionViews.values()].filter(v => !v.older && this.tracker?.get(v.id)?.stack.length);
+      const ctx = visible.at(-1)?.ctx ?? this.keyScreen()?.ctx;
       if (ctx) for (const a of ctx.pageActions()) {
         if (!a.label || a.form || !matches(a.label)) continue;
         items.push({ label: a.label, path: "", detail: msg("actions"), run: () => ctx.perform(a) });
