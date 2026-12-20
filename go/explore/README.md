@@ -600,3 +600,18 @@ in the clean runs, and minimized examples checked against the clean app.
 Only synthetic examples are logged. Keep real application recordings and
 their credentials outside public CI. Use Score with a private disposable
 fixture for application-specific results.
+
+## Race two writes
+
+Use Config.CheckRace with Write enabled, a disposable Reset, and two independent
+clients. The prepare callback should fetch both forms and construct the same two
+logical submissions with fresh read tokens on every reset. These are explicit
+requests sent directly to the clients, so the caller must authorize both
+submissions. The read callback returns stable persisted facts from a fresh read.
+
+The three results are A then B, B then A and simultaneous release. Replies stay
+in actor order. ErrDifference means the concurrent outcome kinds and facts did
+not match either serial run. Check the controls against your domain rules too.
+A consistently wrong serial implementation can still be serializable. Repeat
+with a deadline to sample different schedules. The client barrier cannot force
+a particular interleaving inside a server.
