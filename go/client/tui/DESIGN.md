@@ -92,7 +92,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   and a task closed with back is not kept, as it belongs to its anchor
   (core 10.2.4). A lens that lists `[` or `]` among its keys, such as
   the timeline's period, keeps them. `r` reloads (and ends a reconnect
-  wait), `q` quits, after asking first when an edit is unsaved. An action's `key` hint runs it directly on the selection, unless
+  wait). `q` closes the current panel or goes back one screen, quitting only
+  at the root. Unsaved edits still prompt before leaving.
+  An action's `key` hint runs it directly on the selection, unless
   it clashes with one of these.
 - Accelerators: a menu of actions (`p`, `a`, `e`, bulk, mark and group
   menus) gives each entry without a key of its own a letter the client

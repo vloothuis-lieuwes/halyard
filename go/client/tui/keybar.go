@@ -431,7 +431,8 @@ func (m *model) mainHints() []hint {
 
 // keyHints are the hints for the focused pane, most useful first.
 func (m *model) keyHints() []hint {
-	tail := append(m.mainHints(), hint{key: "tab", label: T("pane")}, hint{key: "q", label: T("quit")})
+	qLabel, _ := m.qAction()
+	tail := append(m.mainHints(), hint{key: "tab", label: T("pane")}, hint{key: "q", label: qLabel})
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
 		if hs := m.menuKeyHints(); len(hs) > 0 {
 			return hs

@@ -907,6 +907,32 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// q unwinds one visible layer before quitting. A detail pane can be open
+// while the list that opened it still has keyboard focus.
+func (m *model) qAction() (string, func() tea.Cmd) {
+	if m.focus == menuID && m.menuBoxed() {
+		return T("close"), func() tea.Cmd {
+			m.leaveMenu()
+			return nil
+		}
+	}
+	rg := m.focusedRegion()
+	if rg == nil || len(rg.paths) == 0 {
+		rg = m.escRegion()
+	}
+	if rg != nil {
+		return T("close"), func() tea.Cmd { return m.closeFrom(rg, len(rg.paths)-1) }
+	}
+	if len(m.stack) > 1 {
+		return T("back"), m.askBack
+	}
+	return T("quit"), m.quit
+}
+
+func (m *model) askBack() tea.Cmd {
+	return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+}
+
 func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	s := k.String()
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
@@ -925,7 +951,8 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	}
 	switch s {
 	case "q":
-		return m.quit()
+		_, run := m.qAction()
+		return run()
 	case "?":
 		m.openHelp()
 		return nil
@@ -980,11 +1007,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		case len(m.stack) <= 1:
 			m.back()
 		default:
-			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+			return m.askBack()
 		}
 	case "[", "alt+left":
 		if pv.region == "" && len(m.stack) > 1 {
-			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+			return m.askBack()
 		}
 	case "]", "alt+right":
 		return m.goForward()
@@ -2030,7 +2057,7 @@ const helpText = `Keys
   tab, f6      next pane: nav, regions, main (f6 also from
                a form; ctrl+b works too)
   shift+tab    previous pane
-  q            quit (asks first about unsaved edits)
+  q            close panel, go back, or quit at the root
 
 An action's own key runs it on the selection. g then a
 navigation key opens that entry.`

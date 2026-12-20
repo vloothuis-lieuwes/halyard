@@ -82,3 +82,31 @@ func TestDetailColumnWidth(t *testing.T) {
 		}
 	}
 }
+
+func TestQUnwindsBeforeQuit(t *testing.T) {
+	s := detailServer()
+	s.pages["/list"] = testPage("/list", "Second", entry("a", "Nested"))
+	s.pages["/list"].Actions = s.pages["/p"].Actions
+	h := newMulti(t, s, regionRenderers())
+	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	h.until("Gamma")
+	h.m.open("/list", false)
+	h.until("Nested")
+	for _, focus := range []string{"", "detail"} {
+		h.key("enter")
+		h.until("Row a1")
+		h.m.focus = focus
+		h.key("q")
+		if len(h.m.regionByID("detail").paths) != 0 || len(h.m.stack) != 2 {
+			t.Fatalf("q from %q should only close the detail", focus)
+		}
+	}
+	h.key("q")
+	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/p" {
+		t.Fatal("q should return to the first screen")
+	}
+	_, cmd := h.m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	if cmd == nil || cmd() != (tea.QuitMsg{}) {
+		t.Fatal("q at the root should quit")
+	}
+}
