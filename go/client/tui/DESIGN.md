@@ -87,7 +87,10 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   selection (4.1.2), `esc` or `backspace` closes the top page of the last
   overlay, else of a drawn trailing region, that holds a page the user
   opened (such as a detail panel), else goes back, else gives the menu
-  the keyboard. `[` or alt+← goes back; `]` or alt+→ goes forward: it
+  the keyboard. With a detail open, `J` and `K` step to the next and
+  previous distinct detail in the main page’s block order from either pane.
+  The list cursor follows the detail, so closing it returns to that row.
+  `[` or alt+← goes back; `]` or alt+→ goes forward: it
   opens again, fetched anew, the last screen the user left with back.
   Any other navigation clears what forward holds (at most 20 screens),
   and a task closed with back is not kept, as it belongs to its anchor

@@ -1265,6 +1265,15 @@ func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
 		}
 		return m.perform(pv, b.action, b.subject)
 	}
+	// Explicit action, control and lens keys take precedence.
+	if s == "J" || s == "K" {
+		if rg := m.adjacentPanel(); rg != nil {
+			if s == "J" {
+				return m.stepDetail(rg, 1)
+			}
+			return m.stepDetail(rg, -1)
+		}
+	}
 	return nil
 }
 
@@ -2052,6 +2061,7 @@ func problemText(p halyard.Problem) string {
 const helpText = `Keys
 
   j/k, ↑/↓     next item that acts; scrolls past text
+  J/K          next/previous item in the open detail panel
   g/G          first, last
   pgdn/pgup    scroll a screen (ctrl+d/ctrl+u half)
   enter        what the status line says: open, edit, run

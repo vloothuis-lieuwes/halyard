@@ -143,3 +143,84 @@ func TestSidebarYieldsToDetail(t *testing.T) {
 		t.Fatal("toggle should restore automatic layout")
 	}
 }
+
+func TestStepDetail(t *testing.T) {
+	h := newMulti(t, detailServer(), regionRenderers())
+	h.m.Update(tea.WindowSizeMsg{Width: 158, Height: 30})
+	h.until("Gamma")
+	h.key("enter")
+	h.until("Row a1")
+	rg := h.m.regionByID("detail")
+	check := func(id, focus string) {
+		t.Helper()
+		if got := h.m.top().selectedID(); got != id || h.m.focus != focus || strings.Join(rg.paths, ",") != "/e/"+id {
+			t.Fatalf("cursor=%s focus=%s paths=%v want %s focus %s", got, h.m.focus, rg.paths, id, focus)
+		}
+	}
+	h.key("K")
+	check("a", "")
+	h.key("j")
+	h.key("J") // step from the open panel, not the new cursor
+	h.until("Row b1")
+	check("b", "")
+	h.m.focus = "detail"
+	h.key("J")
+	h.until("Row c1")
+	check("c", "detail")
+	h.key("J")
+	check("c", "detail")
+	h.key("K")
+	h.until("Row b1")
+	check("b", "detail")
+	h.key("q")
+	if h.m.focus != "" || len(rg.paths) != 0 || h.m.top().selectedID() != "b" {
+		t.Fatal("q failed to restore stepped row")
+	}
+}
+
+func TestStepDetailKeepsDraftOnCancel(t *testing.T) {
+	h := newMulti(t, detailServer(), regionRenderers())
+	h.m.Update(tea.WindowSizeMsg{Width: 158, Height: 30})
+	h.until("Gamma")
+	h.key("enter")
+	h.until("Row a1")
+	f := &form{region: "detail", fields: []*field{{shown: "original"}}}
+	h.m.form = f
+	h.key("J")
+	h.wait(func() bool { return h.m.menu != nil })
+	h.key("enter")
+	if h.m.form != f || h.m.top().selectedID() != "a" || h.m.regionByID("detail").paths[0] != "/e/a" {
+		t.Fatal("cancel lost draft or changed row")
+	}
+	h.m.form = nil
+}
+
+func TestStepDetailSkipsDuplicateAndTaskOpens(t *testing.T) {
+	s := detailServer()
+	p := s.pages["/p"]
+	p.Actions = nil
+	for _, id := range []string{"a", "b", "c"} {
+		a := nav("show-"+id, "/e/"+id)
+		a.Scope.Target = &halyard.Target{ID: id}
+		a.Region = "detail"
+		if id == "b" {
+			a.To = "/e/a"
+		}
+		p.Actions = append(p.Actions, a)
+	}
+	task := nav("task", "/edit/{id}")
+	task.Region = "detail"
+	task.Intent = halyard.IntentTask
+	p.Actions = append(p.Actions, task)
+	h := newMulti(t, s, regionRenderers())
+	h.m.Update(tea.WindowSizeMsg{Width: 85, Height: 20})
+	h.until("Gamma")
+	h.key("enter")
+	h.until("Row a1")
+	h.key("J")
+	h.until("Row c1")
+	h.key("q")
+	if h.m.top().selectedID() != "c" {
+		t.Fatal("wrong selection on return")
+	}
+}
