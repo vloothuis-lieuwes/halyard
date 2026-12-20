@@ -20,61 +20,67 @@ async function reachable(control: Locator) {
   })).toBe(true);
 }
 
-test("generated board moves survive resize, keyboard use and reload", async ({ page }, info) => {
-  test.setTimeout(120000);
-  const path = info.outputPath("moves.json");
-  execFileSync("go", ["test", "-count=1", "-run", "^TestBrowserJourney$", "./cmd/halyard-demo"], {
-    cwd: fileURLToPath(new URL("../../../go/", import.meta.url)),
-    env: { ...process.env, HALYARD_BROWSER_TRACE: path },
-  });
-  await info.attach("moves", { path, contentType: "application/json" });
-  const { steps }: { steps: Move[] } = JSON.parse(readFileSync(path, "utf8"));
-  expect(steps).toHaveLength(8);
-  const sent: Submit[] = [];
-  const errors: string[] = [];
-  page.on("pageerror", err => errors.push(err.message));
-  await page.route("**/halyard/**", async route => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (url.pathname === "/halyard/submit") sent.push(req.postDataJSON());
-    url.host = "127.0.0.1:7732";
-    await route.continue({ url: url.href });
-  });
-  await page.goto("/");
-  const expected = new Map<string, string>();
-  const byID = (id: string) => page.locator(`[data-hy-id="${id}"]`);
-  for (const [i, step] of steps.entries()) {
-    await test.step(`${i + 1}: ${step.subject} to ${step.target}`, async () => {
-      const width = [390, 768, 1280, 360][i % 4]!;
-      await page.setViewportSize({ width, height: 800 });
-      const card = byID(step.subject);
-      const button = card.getByLabel("Actions", { exact: true });
-      await reachable(button);
-      await button.focus();
-      await expect(button).toBeFocused();
-      await page.keyboard.press("Enter");
-      const item = card.getByRole("menuitem", { name: lanes.get(step.target)!, exact: true });
-      await reachable(item);
-      for (let n = 0; n < 12 && !(await item.evaluate(el => el === document.activeElement)); n++)
-        await page.keyboard.press("Tab");
-      await expect(item).toBeFocused();
-      const response = page.waitForResponse(r => new URL(r.url()).pathname === "/halyard/submit");
-      await page.keyboard.press("Enter");
-      expect(await (await response).json()).toMatchObject({ outcome: step.result });
-      expect(sent).toHaveLength(i + 1);
-      expect(sent[i]).toMatchObject({ path: step.from, action: step.action, subject: step.subject, target: step.target });
-      expected.set(step.subject, step.target);
-      await expect(byID(step.target).locator(card)).toHaveCount(1);
-      await expect(card).toHaveCount(1);
-      await expect(item).toBeHidden();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+for (const method of ["keyboard", "drag"] as const) {
+  test(`generated board moves survive ${method} and reload`, async ({ page }, info) => {
+    test.setTimeout(120000);
+    const path = info.outputPath("moves.json");
+    execFileSync("go", ["test", "-count=1", "-run", "^TestBrowserJourney$", "./cmd/halyard-demo"], {
+      cwd: fileURLToPath(new URL("../../../go/", import.meta.url)),
+      env: { ...process.env, HALYARD_BROWSER_TRACE: path },
     });
-  }
-  await page.reload();
-  for (const [id, lane] of expected) await expect(byID(lane).locator(byID(id))).toHaveCount(1);
-  expect(sent).toHaveLength(steps.length);
-  expect(errors).toEqual([]);
-});
+    await info.attach("moves", { path, contentType: "application/json" });
+    const { steps }: { steps: Move[] } = JSON.parse(readFileSync(path, "utf8"));
+    expect(steps).toHaveLength(8);
+    const sent: Submit[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", err => errors.push(err.message));
+    await page.route("**/halyard/**", async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.pathname === "/halyard/submit") sent.push(req.postDataJSON());
+      url.host = method === "drag" ? "127.0.0.1:7733" : "127.0.0.1:7732";
+      await route.continue({ url: url.href });
+    });
+    await page.goto("/");
+    const expected = new Map<string, string>();
+    const byID = (id: string) => page.locator(`[data-hy-id="${id}"]`);
+    for (const [i, step] of steps.entries()) {
+      await test.step(`${i + 1}: ${step.subject} to ${step.target}`, async () => {
+        const width = method === "drag" ? 1280 : [390, 768, 1280, 360][i % 4]!;
+        await page.setViewportSize({ width, height: 800 });
+        const card = byID(step.subject);
+        const response = page.waitForResponse(r => new URL(r.url()).pathname === "/halyard/submit");
+        if (method === "drag") {
+          await card.dragTo(byID(step.target), { targetPosition: { x: 30, y: 12 } });
+        } else {
+          const button = card.getByLabel("Actions", { exact: true });
+          await reachable(button);
+          await button.focus();
+          await expect(button).toBeFocused();
+          await page.keyboard.press("Enter");
+          const item = card.getByRole("menuitem", { name: lanes.get(step.target)!, exact: true });
+          await reachable(item);
+          for (let n = 0; n < 12 && !(await item.evaluate(el => el === document.activeElement)); n++)
+            await page.keyboard.press("Tab");
+          await expect(item).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(item).toBeHidden();
+        }
+        expect(await (await response).json()).toMatchObject({ outcome: step.result });
+        expect(sent).toHaveLength(i + 1);
+        expect(sent[i]).toMatchObject({ path: step.from, action: step.action, subject: step.subject, target: step.target });
+        expected.set(step.subject, step.target);
+        await expect(byID(step.target).locator(card)).toHaveCount(1);
+        await expect(card).toHaveCount(1);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      });
+    }
+    await page.reload();
+    for (const [id, lane] of expected) await expect(byID(lane).locator(byID(id))).toHaveCount(1);
+    expect(sent).toHaveLength(steps.length);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("task draft survives resize and dismissal restores keyboard focus", async ({ page }) => {
   await page.goto("/");

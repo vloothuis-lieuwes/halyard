@@ -760,12 +760,17 @@ func TestSharedSessionJourneys(t *testing.T) {
 		Stream   *halyard.Frame
 		Answer   *halyard.Outcome
 		Journeys [][]struct {
+			Frame                             *halyard.Frame
 			Event, Position, Confirmed, Shown string
 			Pending                           int
 			Problems                          []string
 		}
 	}
-	data, err := os.ReadFile("../../../spec/session-journeys.json")
+	path := os.Getenv("HALYARD_HISTORIES")
+	if path == "" {
+		path = "../../../spec/session-journeys.json"
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -786,7 +791,11 @@ func TestSharedSessionJourneys(t *testing.T) {
 					t.Error("wrong read token")
 				}
 			case "stream":
-				if err := s.Apply(t.Context(), fixture.Stream); err != nil {
+				frame := step.Frame
+				if frame == nil {
+					frame = fixture.Stream
+				}
+				if err := s.Apply(t.Context(), frame); err != nil {
 					t.Error(err)
 				}
 			case "answer":

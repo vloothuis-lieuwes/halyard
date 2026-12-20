@@ -63,3 +63,21 @@ job and compares the three JSON artifacts in compare-clients. The comparator
 requires every client to match the fixture, so identical errors across all
 three also fail. The Swift harness covers PageContext and its session.
 It does not drive native screen rendering.
+
+## Generated histories
+
+CI seeds tools/session_histories.py with the tested Git SHA. Go, Swift and
+TypeScript each replay the same 32 additional histories against one reference
+model. They check pending count, displayed and confirmed values, position and
+problem codes at every checkpoint, including stream patches before and after a
+refusal. The original two examples always run. To reproduce locally from root:
+
+```sh
+export HALYARD_HISTORIES="$(mktemp)"
+python3 tools/session_histories.py "$(git rev-parse HEAD)" > "$HALYARD_HISTORIES"
+python3 tools/session_matrix.py
+```
+
+For a pull request use the workflow's merge SHA. The generated histories cover
+one outstanding optimistic edit and up to eight stream frames. Queued and bulk
+operations have separate example tests.

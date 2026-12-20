@@ -1342,7 +1342,7 @@ describe("autosave changes (spec 6.5.4)", () => {
 });
 
 it("replays shared session journeys", async () => {
-  const fixture = JSON.parse(readFileSync(vectorDir + "/../session-journeys.json", "utf8"));
+  const fixture = JSON.parse(readFileSync(process.env.HALYARD_HISTORIES ?? vectorDir + "/../session-journeys.json", "utf8"));
   expect(fixture.journeys.length).toBeGreaterThan(0);
   for (const journey of fixture.journeys) {
     const client = new FakeClient();
@@ -1351,10 +1351,10 @@ it("replays shared session journeys", async () => {
     client.answer = () => gate.promise;
     const s = await session(client);
     const submitted = s.submit(s.page!.actions![0]!, { subject: "A", field: "priority", values: { value: fixture.value } });
-    for (const step of journey) {
+    for (const { frame, ...step } of journey) {
       switch (step.event) {
         case "submit": expect(client.submits[0]?.preconditions).toEqual({ priority: "v1" }); break;
-        case "stream": await s.apply(fixture.stream); break;
+        case "stream": await s.apply(frame ?? fixture.stream); break;
         case "answer": gate.resolve(fixture.answer); await submitted; break;
         default: throw new Error("Unknown session event");
       }

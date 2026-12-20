@@ -16,6 +16,10 @@ jobs:
         working-directory: go
     steps:
       - uses: actions/checkout@v4
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -60,6 +64,10 @@ jobs:
         working-directory: ts
     steps:
       - uses: actions/checkout@v4
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -132,6 +140,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - run: swift --version
       - run: swift build -Xswiftc -warnings-as-errors
       - run: swift test
