@@ -1091,6 +1091,19 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector('[data-hy-region="detail"]')?.textContent).toContain("Item A");
   });
 
+  it("applies the app's preferred route on a direct sidebar click", async () => {
+    server.pages["/_menu"] = menuPage([{ label: "Mine", path: "/item/b" }]);
+    await mount(a => {
+      a.navigationTools = {
+        menu: path => path === "/item/b" ? "/item/a" : path,
+        recent: () => [], restore: () => null, visit: () => {},
+      };
+    });
+    entry("Mine").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
   it("opens a menu entry with region as a screen when the screen has no such region", async () => {
     server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail" }]);
     server.shell = { ...shell };

@@ -1133,15 +1133,12 @@ export class HalyardAppElement extends LitElement {
     // A dismiss from the menu page closes nothing.
     if (!nav || !n.to || !validPath(n.to)) return;
     if (n.intent === "task") nav.apply({ to: n.to, intent: "task" });
-    else this.resetTo(n.to);
+    else this.resetTo(this.navigationTools?.menu(n.to) ?? n.to);
   }
 
   /** Opens menu entry e, as from the menu, a key or any other control that offers it (spec 10.6, choosing an entry). */
   private chooseEntry(e: MenuEntry): void {
     // An entry that leads to the menu page itself with another query updates the menu in place first.
-    if (this.navigationTools && !e.action.region && e.action.intent !== "task") {
-      e = { ...e, path: this.navigationTools.menu(e.path) };
-    }
     if (this.menuInPlace(e.path)) return;
     if (e.action.region && this.menuRegion(e.action, e.path, e.id)) return;
     this.menuNav(e.action.intent === "task" ? { to: e.path, intent: "task" } : { to: e.path });
