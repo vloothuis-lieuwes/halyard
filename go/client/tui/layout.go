@@ -41,6 +41,7 @@ const (
 	tinyWidth           = 80
 	readWidth           = 100
 	menuColumnWidth     = 140
+	menuWithDetailWidth = 180
 	menuBoxMax          = 60
 	mainMin             = 70
 	sideMin             = 24
@@ -64,7 +65,7 @@ func (m *model) render() string {
 	sideFocused := rg != nil && rg.place != Leading
 	hasLeft := len(lead) > 0
 	onlyMenu := len(lead) == 1 && lead[0].entry.ID == menuID
-	boxed := onlyMenu && m.width < menuColumnWidth
+	boxed := onlyMenu && m.boxMenu()
 	showLeft := hasLeft && !boxed && (m.width >= tinyWidth || leftFocused)
 	showTrail := len(trail) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Trailing)
 	showOver := len(over) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Overlay)

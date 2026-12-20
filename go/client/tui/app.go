@@ -32,7 +32,7 @@ const maxDepth = 64
 
 // Keys the app uses itself. An action whose key clashes is still in its
 // menu, without the key.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k", "m", "[", "]", "alt+left", "alt+right"}
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "ctrl+n", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k", "m", "[", "]", "alt+left", "alt+right"}
 
 // appKeys are the keys the app handles before a lens sees them.
 var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v", "m", "alt+left", "alt+right"}
@@ -237,6 +237,7 @@ func (r row) id() string {
 }
 
 type model struct {
+	hideSidebar bool
 	// anchor is the last screen of the stack that is not a task, at index
 	// anchorAt, for transient regions (spec 10.2.4).
 	anchor   *pageView
@@ -958,6 +959,14 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		return nil
 	case "tab":
 		m.cycleFocus(1)
+		return nil
+	case "ctrl+n":
+		if m.hasMenu() {
+			m.hideSidebar = !m.hideSidebar
+			if m.hideSidebar && m.focus == menuID {
+				m.leaveMenu()
+			}
+		}
 		return nil
 	case "m":
 		m.toggleMenu()
@@ -1848,7 +1857,11 @@ func dimMarker(lines []string) []string {
 // header just above it and has the same name, so its title is on screen. A
 // block that draws its label as a heading ([WithHeading]) may have siblings.
 func (pv *pageView) titled(i int) bool {
-	if i == 0 || pv.rows[i].block == nil {
+	if i == 0 {
+		b := pv.rows[i].block
+		return b != nil && pv.page != nil && pv.page.Subject == b.ID && b.Label != "" && b.Label == pv.page.Title
+	}
+	if pv.rows[i].block == nil {
 		return false
 	}
 	h, b := pv.rows[i-1], pv.rows[i]
@@ -2057,6 +2070,7 @@ const helpText = `Keys
   tab, f6      next pane: nav, regions, main (f6 also from
                a form; ctrl+b works too)
   shift+tab    previous pane
+  ctrl+n       toggle automatic or hidden sidebar
   q            close panel, go back, or quit at the root
 
 An action's own key runs it on the selection. g then a

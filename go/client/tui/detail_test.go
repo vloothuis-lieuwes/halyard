@@ -63,9 +63,8 @@ func TestEscClosesDetailBeforeMenu(t *testing.T) {
 // mainMin cells of the main column.
 func TestDetailColumnWidth(t *testing.T) {
 	// The box is the column and its separator. At 120 the menu is behind
-	// m, so the column takes what mainMin leaves; at 160 it gives way to
-	// the menu and the main column; at 220 it reaches detailMax.
-	for w, want := range map[int]int{120: 49, 160: 53, 220: detailMax + 2} {
+	// m, so the column takes what mainMin leaves; at 160 it gets 40 percent; at 220 it reaches detailMax.
+	for w, want := range map[int]int{120: 49, 160: 66, 220: detailMax + 2} {
 		h := newMulti(t, detailServer(), regionRenderers())
 		h.m.Update(tea.WindowSizeMsg{Width: w, Height: 40})
 		h.until("Gamma")
@@ -108,5 +107,39 @@ func TestQUnwindsBeforeQuit(t *testing.T) {
 	_, cmd := h.m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if cmd == nil || cmd() != (tea.QuitMsg{}) {
 		t.Fatal("q at the root should quit")
+	}
+}
+
+func TestSidebarYieldsToDetail(t *testing.T) {
+	h := newMulti(t, detailServer(), regionRenderers())
+	resize := func(w int) { h.m.Update(tea.WindowSizeMsg{Width: w, Height: 40}) }
+	resize(158)
+	h.until("Gamma")
+	h.until("Home")
+	h.key("enter")
+	h.until("Row a1")
+	if !h.m.menuBoxed() || strings.Contains(plain(h.m.render()), "Home") {
+		t.Fatal("sidebar should yield to detail")
+	}
+	resize(180)
+	if h.m.menuBoxed() {
+		t.Fatal("wide layout should keep sidebar")
+	}
+	resize(158)
+	h.key("m")
+	h.until("Home")
+	h.key("m")
+	h.key("q")
+	if h.m.menuBoxed() {
+		t.Fatal("closing detail should restore sidebar")
+	}
+	h.ctrl('n')
+	resize(200)
+	if !h.m.menuBoxed() {
+		t.Fatal("hidden preference lost on resize")
+	}
+	h.ctrl('n')
+	if h.m.menuBoxed() {
+		t.Fatal("toggle should restore automatic layout")
 	}
 }
