@@ -841,6 +841,29 @@ describe("<halyard-app> shell", () => {
     common.dispatchEvent(new MouseEvent("click", { ...opts, detail: 1 }));
   }
 
+  it("keeps the list scroll position when a flyout gains or loses its second column", async () => {
+    await mountFlyout();
+    tasksEntry().click();
+    await settle(app);
+    const list = (): HTMLElement => (flyout()!.querySelector(".hy-region-column") ?? flyout()) as HTMLElement;
+    const open = (id: string) => list().querySelector<HTMLElement>(`[data-hy-id="${id}"] .hy-open`)!.click();
+    list().scrollTop = 408;
+    open("b");
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item B"]);
+    expect(list().scrollTop).toBe(408);
+    expect(flyout()!.querySelector(".hy-region-column:last-child")!.scrollTop).toBe(0);
+    list().scrollTop = 160;
+    open("a");
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item A"]);
+    expect(list().scrollTop).toBe(160);
+    open("a");
+    await settle(app);
+    expect(flyoutColumns()).toEqual([]);
+    expect(list().scrollTop).toBe(160);
+  });
+
   it("closes an overlay page when its opener is activated again, and focus goes back to it (spec 10.2.3)", async () => {
     await mountFlyout();
     tasksEntry().click();

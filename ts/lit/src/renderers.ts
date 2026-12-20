@@ -47,6 +47,8 @@ export type Decode<P> = (props: unknown) => DecodeResult<P>;
  * with a format, `date` or `multichoice` (see {@link Renderers.input}).
  */
 export interface InputControl {
+  /** Palette token for a decorated option, when the client supplies one. */
+  choiceColor?(value: string): string | null;
   /** The id for the control's focusable element, so the label names it and core can focus it. */
   id: string;
   /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>`, and every `multichoice` control, sets `aria-labelledby` to it. */
@@ -582,6 +584,8 @@ export interface DecorTarget {
 export type ViewFunction = (...args: any[]) => unknown;
 
 export class Renderers {
+  /** Show decorated choices in a menu with a swatch per option. */
+  coloredChoiceMenu = false;
   /** App-provided menu items, such as downloads that do not navigate. */
   pageMenuItems?: (page: Page, host: Host) => View;
 
