@@ -1,3 +1,4 @@
+import { SavedViews } from "./saved-views.js";
 import { areaView, type Area } from "./area.js";
 import { localeOf, msg, setLocale, startLocale, type Locale } from "./i18n.js";
 import { leave } from "./leaving.js";
@@ -171,6 +172,7 @@ interface PaneRegion {
 
 /** The open find dialog: the typed text, the active row and the item search of spec 10.5. */
 interface Palette {
+  viewError?: boolean;
   query: string;
   at: number;
   /** The text the results answer. */
@@ -2423,9 +2425,22 @@ export class HalyardAppElement extends LitElement {
     const p = this.palette!;
     type Match = SearchResult & { run?: () => void };
     const items: Match[] = [];
+    const screen = this.keyScreen();
+    const resolver = screen?.ctx.resolver;
+    const views = this.navigationTools && screen?.entry.intent !== "task" && resolver
+      ? SavedViews.forPage(this.server, resolver) : null;
+    const saved = views?.list() ?? [];
+    const updateView = (name: string, remove = false): void => {
+      p.viewError = !views?.update(name, remove);
+      p.at = 0;
+      this.requestUpdate();
+    };
     if (this.navigationTools) {
       const query = p.query.trim().toLocaleLowerCase();
       const matches = (label: string) => label.toLocaleLowerCase().includes(query);
+      for (const v of saved) {
+        if (query && matches(v.name)) items.push({ label: v.name, path: v.path, detail: msg("savedView") });
+      }
       items.push(...this.navigationTools.recent().filter(i => matches(i.label)));
       const visible = [...this.regionViews.values()].filter(v => !v.older && this.tracker?.get(v.id)?.stack.length);
       const ctx = visible.at(-1)?.ctx ?? this.keyScreen()?.ctx;
@@ -2466,6 +2481,24 @@ export class HalyardAppElement extends LitElement {
             run(items[at]);
           }
         }} />
+      ${views ? html`<details class="hy-saved-views">
+        <summary>${saved.length ? msg("savedViews") + " (" + saved.length + ")" : msg("saveView")}</summary>
+        <form @submit=${(e: SubmitEvent) => {
+          e.preventDefault();
+          const form = e.currentTarget as HTMLFormElement;
+          updateView(String(new FormData(form).get("name") ?? ""));
+          if (!p.viewError) form.reset();
+        }}>
+          <input required maxlength="80" name="name" aria-label=${msg("viewName")} placeholder=${msg("viewName")} />
+          <button class="hy-act" type="submit">${msg("saveView")}</button>
+        </form>
+        <small>${msg("saveViewHint")}</small>
+        ${p.viewError ? html`<div role="alert">${msg("notSaved")}</div>` : nothing}
+        ${saved.map(v => html`<div>
+          <button type="button" @click=${() => run({ label: v.name, path: v.path })}>${t(v.name)}</button>
+          <button class="hy-icon-button" type="button" aria-label=${msg("removeView") + " " + v.name} @click=${() => updateView(v.name, true)}>×</button>
+        </div>`)}
+      </details>` : nothing}
       <ul class="hy-palette-list" role="listbox">
         ${items.map(
           (i, n) => html`<li role="option" aria-selected=${n === at ? "true" : "false"} class=${n === at ? "hy-active" : ""}

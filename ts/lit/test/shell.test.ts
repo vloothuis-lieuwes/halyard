@@ -1228,6 +1228,25 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-bulk")).toBeNull();
   });
 
+  it("reopens a named filter from the palette and lets the user remove it", async () => {
+    history.replaceState(null, "", "/list?q=blue");
+    await mount(a => {
+      a.navigationTools = { menu: p => p, recent: () => [], restore: () => null, visit: () => {} };
+    });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>(".hy-saved-views input")!;
+    input.value = "Blue";
+    input.form!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle(app);
+    type(app.querySelector<HTMLInputElement>(".hy-palette-input")!, "blu");
+    await settle(app);
+    expect(app.querySelector(".hy-palette-list")?.textContent).toContain("Blue");
+    app.querySelector<HTMLButtonElement>('.hy-saved-views button[aria-label="Remove view Blue"]')!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-palette-list")?.textContent).not.toContain("Blue");
+  });
+
   it("applies a filter from the bar with the action's intent", async () => {
     await mount();
     const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
