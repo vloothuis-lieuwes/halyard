@@ -195,6 +195,41 @@ interface Palette {
  * so the page's CSS styles it.
  */
 export class HalyardAppElement extends LitElement {
+  /** Optional application policy. Restored destinations must still be offered by the current page. */
+  navigationTools?: {
+    menu(path: string): string;
+    recent(): SearchResult[];
+    visit(page: Page, panels: Page[]): void;
+    restore(page: Page, panels: Page[]): string | null;
+  };
+
+  private syncNavigation(page: Page): void {
+    const tools = this.navigationTools;
+    if (!tools || !this.tracker) return;
+    const panels: Page[] = [];
+    const sources = [this.keyScreen()?.ctx];
+    for (const st of this.tracker.regions) {
+      if (!st.stack.length) continue;
+      const ctx = this.regionViews.get(regionKey(st.region.id))?.ctx;
+      if (!ctx?.session.page || ctx.session.path !== st.shown) return;
+      panels.push(ctx.session.page);
+      sources.unshift(ctx);
+    }
+    const next = tools.restore(page, panels);
+    if (next) {
+      const entry = this.menuEntries().find(e => e.path === next && e.action.region && !e.action.confirm && !e.action.form && e.action.intent !== "task");
+      if (entry) { this.chooseEntry(entry); return; }
+      for (const ctx of sources) {
+        if (!ctx?.resolver) continue;
+        for (const b of ctx.resolver.page.blocks) {
+          const a = ctx.blockActions(b.id).find(a => a.kind === "open" && a.region && !a.confirm && !a.form && a.intent !== "task" && ctx.resolver?.fill(a,b.id) === next);
+          if (a) { ctx.perform(a,b.id); return; }
+        }
+      }
+      if (!this.menu?.ctx.session.page && this.shell?.menu) return;
+    }
+    tools.visit(page, panels);
+  }
   static override properties = {
     server: { type: String },
     routing: { type: String },
@@ -206,6 +241,7 @@ export class HalyardAppElement extends LitElement {
     files: { attribute: false },
     asset: { attribute: false },
     footer: { attribute: false },
+    navigationTools: { attribute: false },
   };
 
   /** Base URL of the server, absolute or relative to the document. */
@@ -1102,6 +1138,9 @@ export class HalyardAppElement extends LitElement {
   /** Opens menu entry e, as from the menu, a key or any other control that offers it (spec 10.6, choosing an entry). */
   private chooseEntry(e: MenuEntry): void {
     // An entry that leads to the menu page itself with another query updates the menu in place first.
+    if (this.navigationTools && !e.action.region && e.action.intent !== "task") {
+      e = { ...e, path: this.navigationTools.menu(e.path) };
+    }
     if (this.menuInPlace(e.path)) return;
     if (e.action.region && this.menuRegion(e.action, e.path, e.id)) return;
     this.menuNav(e.action.intent === "task" ? { to: e.path, intent: "task" } : { to: e.path });
@@ -1624,6 +1663,7 @@ export class HalyardAppElement extends LitElement {
       this.trackProgress(!!this.client && !this.failure);
       return;
     }
+    if (s.entry.intent !== "task" && s.ctx.session.page) this.syncNavigation(s.ctx.session.page);
     const loading = !s.ctx.session.page && !s.ctx.session.gone;
     const sending = s.ctx.sending > 0 || [...this.regionViews.values()].some((v) => v.ctx.sending > 0);
     this.trackProgress(loading || sending, loading ? PROGRESS_MS : SUBMIT_PROGRESS_MS);
@@ -2232,7 +2272,7 @@ export class HalyardAppElement extends LitElement {
     }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
       // Without a usable search the browser keeps its own Ctrl-K.
-      if (this.presenting || (!this.palette && !searchPath(this.shell, "x"))) return;
+      if (this.presenting || (!this.palette && !this.navigationTools && !searchPath(this.shell, "x"))) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
       if (busy?.targets || busy?.confirming || busy?.markChoice || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming || v.ctx.markChoice)) return;
@@ -2382,16 +2422,32 @@ export class HalyardAppElement extends LitElement {
 
   private paletteDialog(): TemplateResult {
     const p = this.palette!;
-    const items = p.searched === p.query ? p.results : [];
+    type Match = SearchResult & { run?: () => void };
+    const items: Match[] = [];
+    if (this.navigationTools) {
+      const query = p.query.trim().toLocaleLowerCase();
+      const matches = (label: string) => label.toLocaleLowerCase().includes(query);
+      items.push(...this.navigationTools.recent().filter(i => matches(i.label)));
+      const ctx = this.keyScreen()?.ctx;
+      if (ctx) for (const a of ctx.pageActions()) {
+        if (!a.label || a.form || !matches(a.label)) continue;
+        items.push({ label: a.label, path: "", detail: msg("actions"), run: () => ctx.perform(a) });
+      }
+      for (const e of this.menuEntries()) {
+        if (matches(e.label)) items.push({ label: e.label, path: e.path, detail: msg("menu"), run: () => this.chooseEntry(e) });
+      }
+    }
+    if (p.searched === p.query) items.unshift(...p.results);
     const typed = !!searchPath(this.shell, p.query);
     const at = Math.min(p.at, Math.max(0, items.length - 1));
     const close = (): void => {
       this.closePalette();
       this.requestUpdate();
     };
-    const run = (i: SearchResult | undefined): void => {
+    const run = (i: Match | undefined): void => {
       close();
-      if (i) this.drillTo(i.path);
+      if (i?.run) i.run();
+      else if (i) this.drillTo(i.path);
     };
     return html`<dialog class="hy-dialog hy-palette" aria-label=${msg("find")}
       ${ref(openModal)}
@@ -2403,6 +2459,7 @@ export class HalyardAppElement extends LitElement {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             p.at = Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+            void this.updateComplete.then(() => this.querySelector(".hy-palette-list .hy-active")?.scrollIntoView?.({ block: "nearest" }));
             this.requestUpdate();
           } else if (e.key === "Enter") {
             e.preventDefault();

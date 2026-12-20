@@ -1579,6 +1579,19 @@ describe("<halyard-app> shell", () => {
     expect(titles(app)).toEqual(["Item A"]);
   });
 
+  it("offers recent pages even without remote search when navigation tools are enabled", async () => {
+    await mount(a => {
+      a.routing = "memory";
+      a.navigationTools = {
+        menu: path => path, recent: () => [{ label: "Compass", path: "/compass" }],
+        restore: () => null, visit: () => {},
+      };
+    });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    expect(app.querySelector(".hy-palette-list")?.textContent).toContain("Compass");
+  });
+
   it("leaves Ctrl-K to the browser without a usable search", async () => {
     await mount((a) => (a.routing = "memory"));
     const e = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
