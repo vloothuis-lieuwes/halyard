@@ -63,6 +63,9 @@ type blockView func(r *Renderers, b *halyard.Block, width int, selected, titled 
 // Renderers is the set of types the client draws and how. Caps come from
 // here, so the client never claims a type it cannot draw.
 type Renderers struct {
+	// MenuScreen returns a full-screen path for a regional menu entry,
+	// or "" to keep the server's placement. Only sidebar entries use it.
+	MenuScreen func(region, path string) string
 	// FullPage identifies page actions that leave a region even for a query-only URL change.
 	FullPage func(*halyard.Action) bool
 	// MarkContent supplies plain text context for the mark action menu.

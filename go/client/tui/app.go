@@ -135,6 +135,8 @@ type pageView struct {
 	// returnFocus is the region whose page opened this task screen for
 	// needs_input; the focus goes back to it when the task closes.
 	returnFocus string
+	// A sidebar destination starts a new breadcrumb trail, retaining Back history.
+	menuRoot bool
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools string

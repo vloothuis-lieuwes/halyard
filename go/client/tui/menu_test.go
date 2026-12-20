@@ -246,3 +246,39 @@ func TestGonePageKeepsTheMenu(t *testing.T) {
 		t.Fatalf("menu %q after a gone page", p)
 	}
 }
+
+func TestMenuScreenLeavesDetailAvailable(t *testing.T) {
+	s := detailServer()
+	s.pages["/inbox"] = testPage("/inbox", "Inbox", entry("n", "All caught up"))
+	withMenu(s, testEntry{label: "Inbox", path: "/inbox"}, testEntry{label: "Tasks", path: "/p?peek", region: "peek", key: "1"})
+	r := regionRenderers()
+	r.MenuScreen = func(region, path string) string {
+		if region == "peek" && path == "/p?peek" {
+			return "/p"
+		}
+		return ""
+	}
+	h := newMulti(t, s, r)
+	h.until("Gamma")
+	h.until("Inbox")
+	h.key("m")
+	h.key("enter")
+	h.until("All caught up")
+	h.key("g")
+	h.key("1")
+	h.until("Gamma")
+	if h.m.currentEntry(h.m.menuRegion().pv) != "m1" || h.m.top().sess.Path() != "/p" {
+		t.Fatal("wrong active screen")
+	}
+	if got := strings.Join(h.m.crumbs(), "/"); got != "P" {
+		t.Fatalf("breadcrumbs %q", got)
+	}
+	h.key("enter")
+	h.until("Row a1")
+	h.key("q")
+	if h.m.top().sess.Path() != "/p" {
+		t.Fatal("detail displaced list")
+	}
+	h.key("q")
+	h.until("All caught up")
+}

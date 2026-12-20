@@ -452,6 +452,9 @@ func (m *model) crumbs() []string {
 	}
 	var crumbs []string
 	for _, p := range m.stack {
+		if p.menuRoot {
+			crumbs = nil
+		}
 		switch {
 		case p.page != nil:
 			crumbs = append(crumbs, p.page.Title)
