@@ -585,6 +585,37 @@ func (m *model) setStacks(st shell.RegionStacks, again string) {
 	}
 }
 
+// menuScreen maps only ordinary region opens, preserving task navigation.
+func (m *model) menuScreen(e action.MenuEntry) string {
+	if m.r != nil && m.r.MenuScreen != nil && e.Action != nil && e.Action.Region != "" && e.Action.Intent == "" {
+		if path := m.r.MenuScreen(e.Action.Region, e.Path); halyard.ValidPath(path) {
+			return path
+		}
+	}
+	return ""
+}
+
+// openMenuScreen keeps the previous screen for Back, but drops details
+// belonging to it. Ask before discarding drafts in those panels.
+func (m *model) openMenuScreen(path string) tea.Cmd {
+	var leaving []*pageView
+	for _, rg := range m.regions {
+		if rg.place != Leading && len(rg.paths) > 0 && rg.pv != nil {
+			leaving = append(leaving, rg.pv)
+		}
+	}
+	return m.askLeave(leaving, T("Discard and open"), func(m *model) {
+		for _, rg := range m.regions {
+			if rg.place != Leading && len(rg.paths) > 0 {
+				rg.paths, rg.openers = nil, nil
+				m.show(rg)
+			}
+		}
+		m.follow(halyard.Nav{To: path})
+		m.top().menuRoot = true
+	})
+}
+
 // openEntry opens menu entry e as 10.6 says under "Choosing an entry":
 // in its region when the current screen has it and no task is on top,
 // else as a task with intent task, else as a new stack, after asking
@@ -596,6 +627,9 @@ func (m *model) openEntry(e action.MenuEntry) tea.Cmd {
 	if rg := m.menuRegion(); rg != nil && rg.pv != nil && shell.SamePage(rg.pv.sess.Path(), e.Path) {
 		m.menuInPlace(rg, e.Path)
 		return nil
+	}
+	if path := m.menuScreen(e); path != "" {
+		return m.openMenuScreen(path)
 	}
 	task := m.top() != nil && m.top().intent == halyard.IntentTask
 	if st, ok := shell.MenuOpen(m.entries(), m.stacks(), e.Path, e.Action, task); ok {
@@ -649,7 +683,16 @@ func (m *model) currentEntry(pv *pageView) string {
 	if a == nil {
 		return ""
 	}
-	if i := shell.CurrentEntry(pv.menu.entries, a.sess.Path()); i >= 0 {
+	entries := pv.menu.entries
+	if m.r != nil && m.r.MenuScreen != nil {
+		entries = slices.Clone(entries)
+		for i, e := range entries {
+			if path := m.menuScreen(e); path != "" {
+				entries[i].Path, entries[i].Action = path, nil
+			}
+		}
+	}
+	if i := shell.CurrentEntry(entries, a.sess.Path()); i >= 0 {
 		return pv.menu.entries[i].ID
 	}
 	return ""

@@ -198,11 +198,15 @@ func (m *model) goForward() tea.Cmd {
 	})
 }
 
-// menuBoxed reports whether the menu is drawn behind a key: below
-// menuColumnWidth, when the left column would hold only the menu, it
-// opens as a box over the page (layout.go).
+// A menu-only sidebar yields its space while a detail pane is open.
+// Keep the user's session preference separate from this temporary change.
+func (m *model) boxMenu() bool {
+	return m.hideSidebar || m.width < menuColumnWidth ||
+		m.width < menuWithDetailWidth && len(m.shownRegions(Trailing)) > 0
+}
+
 func (m *model) menuBoxed() bool {
-	if m.width >= menuColumnWidth || !m.hasMenu() {
+	if !m.boxMenu() || !m.hasMenu() {
 		return false
 	}
 	lead := m.shownRegions(Leading)
