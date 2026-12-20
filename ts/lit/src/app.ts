@@ -437,9 +437,33 @@ export class HalyardAppElement extends LitElement {
   /** Closed overlays and second pages that stay on view while their exit animation runs; region is null for a whole overlay. */
   private leaving: { region: string | null; el: HTMLElement; done: () => void }[] = [];
 
+  /** A flyout page scrolls in the region itself when alone and in a
+   * column when paired. Match the surviving page by session, since its
+   * screen key also changes when it moves between those containers. */
+  private overlayScrollers(): Map<PageSession, HTMLElement> {
+    const pages = new Map<PageSession, HTMLElement>();
+    const selector = ":scope > .hy-region[data-hy-screen], :scope > .hy-region-pages > .hy-region-column";
+    for (const el of this.drawnOverlay.box?.querySelectorAll<HTMLElement>(selector) ?? []) {
+      const view = this.drawn.get(el.dataset.hyScreen!);
+      if (view) pages.set(view.ctx.session, el);
+    }
+    return pages;
+  }
+
   protected override update(changed: PropertyValues<this>): void {
+    // Detached scroll containers report zero. Read before Lit replaces them.
+    const positions = new Map<PageSession, { el: HTMLElement; top: number }>();
+    for (const [session, el] of this.overlayScrollers()) {
+      if (el.scrollTop) positions.set(session, { el, top: el.scrollTop });
+    }
     super.update(changed);
     this.animateOverlayExit();
+    if (positions.size) {
+      for (const [session, el] of this.overlayScrollers()) {
+        const saved = positions.get(session);
+        if (saved && saved.el !== el) el.scrollTop = saved.top;
+      }
+    }
     this.measureHeaders();
   }
 
