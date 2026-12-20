@@ -1091,6 +1091,19 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector('[data-hy-region="detail"]')?.textContent).toContain("Item A");
   });
 
+  it("applies the app's preferred route on a direct sidebar click", async () => {
+    server.pages["/_menu"] = menuPage([{ label: "Mine", path: "/item/b" }]);
+    await mount(a => {
+      a.navigationTools = {
+        menu: path => path === "/item/b" ? "/item/a" : path,
+        recent: () => [], restore: () => null, visit: () => {},
+      };
+    });
+    entry("Mine").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
   it("opens a menu entry with region as a screen when the screen has no such region", async () => {
     server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail" }]);
     server.shell = { ...shell };
@@ -1577,6 +1590,19 @@ describe("<halyard-app> shell", () => {
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "o", bubbles: true }));
     await settle(app);
     expect(titles(app)).toEqual(["Item A"]);
+  });
+
+  it("offers recent pages even without remote search when navigation tools are enabled", async () => {
+    await mount(a => {
+      a.routing = "memory";
+      a.navigationTools = {
+        menu: path => path, recent: () => [{ label: "Compass", path: "/compass" }],
+        restore: () => null, visit: () => {},
+      };
+    });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    expect(app.querySelector(".hy-palette-list")?.textContent).toContain("Compass");
   });
 
   it("leaves Ctrl-K to the browser without a usable search", async () => {

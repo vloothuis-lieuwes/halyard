@@ -195,6 +195,42 @@ interface Palette {
  * so the page's CSS styles it.
  */
 export class HalyardAppElement extends LitElement {
+  /** Optional application policy. Restored destinations must still be offered by the current page. */
+  navigationTools?: {
+    menu(path: string): string;
+    recent(): SearchResult[];
+    visit(page: Page, panels: Page[]): void;
+    restore(page: Page, panels: Page[]): string | null;
+  };
+
+  private syncNavigation(page: Page): void {
+    const tools = this.navigationTools;
+    if (!tools || !this.tracker || !this.initialScreen || this.initialScreen !== this.nav?.current?.key) return;
+    const panels: Page[] = [];
+    const sources = [this.keyScreen()?.ctx];
+    for (const st of this.tracker.regions) {
+      if (!st.stack.length) continue;
+      const ctx = this.regionViews.get(regionKey(st.region.id))?.ctx;
+      if (!ctx?.session.page || ctx.session.path !== st.shown) return;
+      if (st.older?.session.page) panels.push(st.older.session.page);
+      panels.push(ctx.session.page);
+      sources.unshift(ctx);
+    }
+    const next = tools.restore(page, panels);
+    if (next) {
+      const entry = this.menuEntries().find(e => e.path === next && e.action.region && !e.action.confirm && !e.action.form && e.action.intent !== "task");
+      if (entry?.action.region && this.tracker.get(entry.action.region)) { this.chooseEntry(entry); return; }
+      for (const ctx of sources) {
+        if (!ctx?.resolver) continue;
+        for (const b of ctx.resolver.page.blocks) {
+          const a = ctx.blockActions(b.id).find(a => a.kind === "open" && a.region && !a.confirm && !a.form && a.intent !== "task" && ctx.resolver?.fill(a,b.id) === next);
+          if (a?.region && this.tracker.get(a.region)) { ctx.perform(a, b.id); return; }
+        }
+      }
+      if (this.menu && !ready(this.menu.ctx)) return;
+    }
+    tools.visit(page, panels);
+  }
   static override properties = {
     server: { type: String },
     routing: { type: String },
@@ -206,6 +242,7 @@ export class HalyardAppElement extends LitElement {
     files: { attribute: false },
     asset: { attribute: false },
     footer: { attribute: false },
+    navigationTools: { attribute: false },
   };
 
   /** Base URL of the server, absolute or relative to the document. */
@@ -1096,7 +1133,7 @@ export class HalyardAppElement extends LitElement {
     // A dismiss from the menu page closes nothing.
     if (!nav || !n.to || !validPath(n.to)) return;
     if (n.intent === "task") nav.apply({ to: n.to, intent: "task" });
-    else this.resetTo(n.to);
+    else this.resetTo(this.navigationTools?.menu(n.to) ?? n.to);
   }
 
   /** Opens menu entry e, as from the menu, a key or any other control that offers it (spec 10.6, choosing an entry). */
@@ -1543,9 +1580,9 @@ export class HalyardAppElement extends LitElement {
   /** Follow the current page's block order and permissions. Replay the
    * offered action so leaving a dirty region uses the usual guard. */
   private adjacentRows(r: PaneRegion): TemplateResult | typeof nothing {
-    const source = this.keyScreen()?.ctx;
+    const source = r.depth > 1 ? this.regionViews.get(regionKey(r.id, true))?.ctx : this.keyScreen()?.ctx;
     const resolver = source?.resolver;
-    if (!source || !resolver || !r.shown || r.depth !== 1) return nothing;
+    if (!source || !resolver || !r.shown || !r.depth) return nothing;
     const rows = new Map<string, () => void>();
     for (const block of resolver.page.blocks) {
       if (source.inputPresentation(block.id) === "hidden") continue;
@@ -1581,6 +1618,7 @@ export class HalyardAppElement extends LitElement {
             </div>` : nothing}
             <header class="hy-region-header">
               <span class="hy-heading"><span class="hy-region-title">${t(title)}</span>${factsView(ctx)}</span>
+              ${!older && options?.placement === "overlay" && options.adjacent ? this.adjacentRows(r) : nothing}
               ${options?.placement === "overlay" && ctx.session.page ? options.tools?.(ctx.session.page, hostFor(ctx)) : nothing}
               ${tools ? nothing : close}
             </header>`
@@ -1634,6 +1672,7 @@ export class HalyardAppElement extends LitElement {
     if (under?.ctx.session.page && !under.ctx.session.gone) {
       this.reportMenu(`page ${under.ctx.session.page.path}`, menuPathProblems(under.ctx.session.page));
       this.syncMenu(menuOf(this.shell, under.ctx.session.page));
+      if (s === under) this.syncNavigation(under.ctx.session.page);
     }
     // A menu page is checked once per position it arrives at.
     const mp = this.menu?.ctx.session.page;
@@ -2232,7 +2271,7 @@ export class HalyardAppElement extends LitElement {
     }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
       // Without a usable search the browser keeps its own Ctrl-K.
-      if (this.presenting || (!this.palette && !searchPath(this.shell, "x"))) return;
+      if (this.presenting || (!this.palette && !this.navigationTools && !searchPath(this.shell, "x"))) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
       if (busy?.targets || busy?.confirming || busy?.markChoice || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming || v.ctx.markChoice)) return;
@@ -2382,16 +2421,33 @@ export class HalyardAppElement extends LitElement {
 
   private paletteDialog(): TemplateResult {
     const p = this.palette!;
-    const items = p.searched === p.query ? p.results : [];
+    type Match = SearchResult & { run?: () => void };
+    const items: Match[] = [];
+    if (this.navigationTools) {
+      const query = p.query.trim().toLocaleLowerCase();
+      const matches = (label: string) => label.toLocaleLowerCase().includes(query);
+      items.push(...this.navigationTools.recent().filter(i => matches(i.label)));
+      const visible = [...this.regionViews.values()].filter(v => !v.older && this.tracker?.get(v.id)?.stack.length);
+      const ctx = visible.at(-1)?.ctx ?? this.keyScreen()?.ctx;
+      if (ctx) for (const a of ctx.pageActions()) {
+        if (!a.label || a.form || !matches(a.label)) continue;
+        items.push({ label: a.label, path: "", detail: msg("actions"), run: () => ctx.perform(a) });
+      }
+      for (const e of this.menuEntries()) {
+        if (matches(e.label)) items.push({ label: e.label, path: e.path, detail: msg("menu"), run: () => this.chooseEntry(e) });
+      }
+    }
+    if (p.searched === p.query) items.unshift(...p.results);
     const typed = !!searchPath(this.shell, p.query);
     const at = Math.min(p.at, Math.max(0, items.length - 1));
     const close = (): void => {
       this.closePalette();
       this.requestUpdate();
     };
-    const run = (i: SearchResult | undefined): void => {
+    const run = (i: Match | undefined): void => {
       close();
-      if (i) this.drillTo(i.path);
+      if (i?.run) i.run();
+      else if (i) this.drillTo(i.path);
     };
     return html`<dialog class="hy-dialog hy-palette" aria-label=${msg("find")}
       ${ref(openModal)}
@@ -2403,6 +2459,7 @@ export class HalyardAppElement extends LitElement {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             p.at = Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+            void this.updateComplete.then(() => this.querySelector(".hy-palette-list .hy-active")?.scrollIntoView?.({ block: "nearest" }));
             this.requestUpdate();
           } else if (e.key === "Enter") {
             e.preventDefault();
