@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/rand/v2"
 	"os"
 	"strconv"
 	"testing"
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/explore"
 )
@@ -70,6 +73,54 @@ func TestBrowserJourney(t *testing.T) {
 		}
 		defer f.Close()
 		if err = json.NewEncoder(f).Encode(report.Trace); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Exercise form creation as a sequence so later dialogs cannot inherit
+// input values from previously dismissed tasks.
+func TestBrowserForms(t *testing.T) {
+	srv, _ := serve(t)
+	caps, err := manifest.NewCaps(h.NavCap, h.ManyCap, h.EditCap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := explore.HTTP(t.Context(), srv.URL+"/halyard", caps, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write = true
+	c.Allow = func(_ *h.Page, s explore.Step) bool { return s.Action == "new" || s.Action == "add" }
+	c.Generate = func(r *rand.Rand, _ *h.Page, f action.FormInput) (any, bool) {
+		switch f.In.Name {
+		case "title":
+			return fmt.Sprintf("Résumé 🧪 %d", r.Uint32()), true
+		case "priority":
+			return []string{"high", "low"}[r.IntN(2)], true
+		case "due":
+			return fmt.Sprintf("2028-02-%02d", r.IntN(29)+1), true
+		}
+		return nil, false
+	}
+	report, err := c.Explore(t.Context(), 42, 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Trace.Steps) != 6 {
+		t.Fatal(report.Trace)
+	}
+	for i, s := range report.Trace.Steps {
+		if (i%2 == 0 && s.Action != "new") || (i%2 == 1 && (s.Action != "add" || s.Result != h.Stored)) {
+			t.Fatal(s)
+		}
+	}
+	if path := os.Getenv("HALYARD_FORM_TRACE"); path != "" {
+		data, err := json.Marshal(report.Trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, data, 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
