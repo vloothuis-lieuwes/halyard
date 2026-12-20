@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: "http://localhost:4173", locale: "en-US", viewport: { width: 1100, height: 900 } },
   webServer: [
-    ...[7730, 7731, 7732, 7733].map(port => ({
+    ...[7730, 7731, 7732, 7733, 7734].map(port => ({
       command: `cd ../../go && go run ./cmd/halyard-demo -addr 127.0.0.1:${port} -chaos 0`,
       port, timeout: 120000,
     })),
