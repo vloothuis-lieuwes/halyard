@@ -323,3 +323,15 @@ restart. No separate backend is needed.
   inside a wide window. Open the summary and a task separately.
 - [Direct selection](http://localhost:4173/?areas=selected) opens a task
   on arrival. Back returns to the list without reopening the task.
+
+## Named views
+
+When the host supplies `navigationTools`, open Cmd+K or Ctrl+K on a screen
+with a query form targeting that screen. Expand **Save current view** to name
+the applied filters and sort. Open an existing view from the same section or
+type its name in the palette. Saving the same name replaces it. Use × to
+remove it.
+
+Names and writable query fields are local to the browser profile, server and
+page path. They are shared by users of that browser profile. Other query
+parameters come from the current page. No pending edits are captured.

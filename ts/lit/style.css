@@ -1482,3 +1482,8 @@ dialog.hy-area-detail[open] {
   flex-wrap: wrap;
   margin-top: 0.75rem;
 }
+
+.hy-saved-views { padding: .5rem; border-bottom: 1px solid var(--hy-border); }
+.hy-saved-views summary { cursor: pointer; }
+.hy-saved-views :is(form, div) { display: flex; gap: .5rem; margin-block: .5rem; }
+.hy-saved-views :is(input, button:first-child) { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
