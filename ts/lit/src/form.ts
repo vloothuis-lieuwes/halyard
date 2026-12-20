@@ -24,6 +24,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { ref } from "lit/directives/ref.js";
 import type { PageContext } from "./context.js";
 import "./controls.js";
+import { choiceMenu } from "./choice-menu.js";
 import { MAX_RELATION_CHOICES, type HyFileElement, type HyRelationElement } from "./controls.js";
 import type { InputControl, InputRenderer, InputSuggest } from "./renderers.js";
 import { t, unsupported, weightClass } from "./views.js";
@@ -152,6 +153,15 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       // A decoration may colour the chosen value; the colour follows the draft (spec 20.5).
       const color = ctx.renderers.choiceColorOf(b, p.choices, text);
       const colored = (b.decor ?? []).some((d) => ctx.renderers.choiceColors.has(d.name));
+      if (colored && !readonly && typeof HTMLElement.prototype.showPopover === "function" && ctx.renderers.coloredChoiceMenu) {
+        const choices = p.choices.map(c => ({ ...c, color: ctx.renderers.choiceColorOf(b, p.choices, c.value) }));
+        if (none && (!required || !text)) choices.unshift({ value: "", label: required ? msg("choose") : msg("none"), color: null });
+        return choiceMenu(id, b.id, label, choices, text, (v, button) => {
+          set(v);
+          if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id, button.closest("form"));
+          ctx.update();
+        });
+      }
       const onChoice = (e: Event): void => {
         onText(e);
         if (colored) ctx.update();
@@ -285,6 +295,7 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
       }
     : null;
   const control: InputControl = {
+    choiceColor: (v) => ctx.renderers.choiceColorOf(b, p.choices, v),
     id,
     labelId: `${id}-label`,
     part: b.id,
