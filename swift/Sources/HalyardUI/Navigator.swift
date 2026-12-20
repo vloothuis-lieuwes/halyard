@@ -78,6 +78,28 @@ public final class Navigator {
     var pending: PendingChange?
     /// The regions each screen's page declared, by stack index.
     private var declared: [Int: [Region]] = [:]
+    private var destinations: [Int: [String: [String]]] = [:]
+
+    func adjacent(_ region: Region) -> (previous: String?, next: String?)? {
+        guard regionDepth(region.id) == 0, let current = regionPath(region),
+              let paths = destinations[stack.count - 1]?[region.id], paths.count > 1,
+              let i = paths.firstIndex(of: current) else { return nil }
+        return (i > 0 ? paths[i - 1] : nil, i + 1 < paths.count ? paths[i + 1] : nil)
+    }
+
+    private func rowDestinations(_ page: Page) -> [String: [String]] {
+        guard let r = try? Resolver(page) else { return [:] }
+        var result: [String: [String]] = [:]
+        var seen: [String: Set<String>] = [:]
+        for block in page.blocks {
+            for a in r.blockActions(block.id) where a.kind == "open" && a.intent != "task" && a.confirm == nil && a.form == nil {
+                guard let id = a.region, let to = r.fill(a, subject: block.id),
+                      seen[id, default: []].insert(to).inserted else { continue }
+                result[id, default: []].append(to)
+            }
+        }
+        return result
+    }
     /// The menu of each screen whose page showed, by stack index; "" for none (spec 10.6).
     private var declaredMenu: [Int: String] = [:]
     /// The menu of the top screen (spec 10.6), kept while the top screen
@@ -253,6 +275,7 @@ public final class Navigator {
         choices = [:]
         moves = [:]
         declared = [:]
+        destinations = [:]
         declaredMenu = [:]
         prefetched = [:]
         goneCovered = [:]
@@ -300,6 +323,7 @@ public final class Navigator {
 
     /// Keeps a stack change's marks only for entries that stay.
     private func stackChanged(from old: [Screen]) {
+        destinations = destinations.filter { declared[$0.key] != nil && $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
         declared = declared.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
         declaredMenu = declaredMenu.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
         goneCovered = goneCovered.filter { $0.key < stack.count && stack[$0.key] == $0.value }
@@ -700,6 +724,7 @@ public final class Navigator {
         let next = regionsOf(page, shell)
         if next.count < (page.regions ?? shell?.regions ?? []).count { log.error("region entries dropped") }
         if let m = page.menu, !validPath(m) { log.error("page menu breaks the path rules") }
+        destinations[index] = next.isEmpty ? [:] : rowDestinations(page)
         declared[index] = next
         declaredMenu[index] = menuOf(shell, page) ?? ""
         if index == stack.count - 1 { setRegions(next) }

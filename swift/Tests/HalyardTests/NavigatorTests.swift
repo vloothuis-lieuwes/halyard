@@ -671,3 +671,20 @@ private func menuEntry(_ path: String, intent: String? = nil, region: String? = 
     n.shown(a, at: 1)
     #expect(n.menu == "/s/x/_menu")
 }
+
+@MainActor @Test func adjacentRowsRespectRegionAndBoundaries() {
+    let n = started()
+    var page = Page(path: "/home", title: "Home", position: "1")
+    page.blocks = ["one", "two"].map { Block(id: $0, type: "halyard.entry@1") }
+    var action = Action(id: "show", kind: "open", label: "Open", scope: Scope(level: "block"), to: "/e/{id}")
+    action.region = "detail"
+    page.actions = [action]
+    n.shown(page, at: 0)
+    let detail = n.regions[1]
+    #expect(n.openRegion("detail", "/e/one", from: nil))
+    #expect(n.adjacent(detail)?.next == "/e/two")
+    #expect(n.adjacent(detail)?.previous == nil)
+    #expect(n.openRegion("detail", "/e/two", from: nil))
+    #expect(n.adjacent(detail)?.previous == "/e/one")
+    #expect(n.adjacent(detail)?.next == nil)
+}

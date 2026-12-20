@@ -452,7 +452,22 @@ private struct HalyardRoot: View {
 
     @ViewBuilder
     private func trailing(_ host: Host) -> some View {
-        regionColumn(host, placed(.trailing, host.navigator))
+        let nav = host.navigator
+        let regions = placed(.trailing, nav)
+        VStack(spacing: 0) {
+            if regions.count == 1, let region = regions.first, let step = nav.adjacent(region) {
+                HStack {
+                    Spacer()
+                    Button("Previous item", systemImage: "chevron.up") {
+                        if let path = step.previous { _ = nav.openRegion(region.id, path, from: nil) }
+                    }.disabled(step.previous == nil)
+                    Button("Next item", systemImage: "chevron.down") {
+                        if let path = step.next { _ = nav.openRegion(region.id, path, from: nil) }
+                    }.disabled(step.next == nil)
+                }.labelStyle(.iconOnly).padding(8)
+            }
+            regionColumn(host, regions)
+        }
             #if os(macOS)
             .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
             #endif
