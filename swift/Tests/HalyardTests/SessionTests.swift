@@ -484,6 +484,7 @@ func autosavePage(_ position: String = "p1", status: String = "s1") -> Page {
 private struct SessionJourneys: Decodable {
     struct Checkpoint: Decodable {
         let event, position, confirmed, shown: String
+        let frame: Frame?
         let pending: Int
         let problems: [String]
     }
@@ -495,7 +496,8 @@ private struct SessionJourneys: Decodable {
 }
 
 @MainActor @Test func sharedSessionJourneys() async throws {
-    let data = try Data(contentsOf: repository.appending(path: "spec/session-journeys.json"))
+    let path = ProcessInfo.processInfo.environment["HALYARD_HISTORIES"]
+    let data = try Data(contentsOf: path.map { URL(fileURLWithPath: $0) } ?? repository.appending(path: "spec/session-journeys.json"))
     let fixture = try JSONDecoder().decode(SessionJourneys.self, from: data)
     #expect(!fixture.journeys.isEmpty)
     for journey in fixture.journeys {
@@ -509,7 +511,7 @@ private struct SessionJourneys: Decodable {
         for step in journey {
             switch step.event {
             case "submit": #expect(await client.submits.first?.preconditions == ["priority": "v1"])
-            case "stream": try await session.apply(fixture.stream)
+            case "stream": try await session.apply(step.frame ?? fixture.stream)
             case "answer":
                 await client.answer(0, .success(fixture.answer))
                 _ = try await submitted.value

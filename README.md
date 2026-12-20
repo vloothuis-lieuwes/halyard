@@ -268,7 +268,9 @@ cd go && go run ./cmd/halyard conform -fixture -load 1 http://127.0.0.1:4100
 
 `halyard explore` walks an app from its shell home. It chooses among the
 actions on the current page, generates inputs and checks the pages, frames
-and outcomes it receives. By default it browses without submitting.
+and outcomes it receives. By default it browses without submitting and
+uses a fresh in-memory graph to find untried interactions. Use
+`-strategy family` for the previous action-family selection.
 
 ```sh
 cd go
@@ -280,6 +282,13 @@ On a disposable fixture, add `-write` to exercise submits. The
 [application testing guide](go/explore/README.md) covers coverage reports,
 fixture resets, shrinking, multiple actors, Go properties and the
 [Rela Sail Atlas example](go/explore/atlas_test.go).
+
+To promote a recorded interaction into a browser regression test, see
+[the Chromium journey](ts/lit/README.md#replay-a-journey-in-chromium).
+It takes a move from a walk, exercises it by dragging and by keyboard,
+and checks the saved result after reloading. For request timing and the
+state shown between events, see the [session matrix](spec/design/session-matrix.md)
+and [bounded schedules](spec/design/session-invariants.md#exploring-completion-order).
 
 ## Client scenarios
 

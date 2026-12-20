@@ -333,9 +333,11 @@ var nl = map[string]string{
 	"↓ more":                  "↓ meer",
 	"scroll":                  "scrollen",
 	"any other key closes":    "elke andere toets sluit",
+	"next/previous":           "volgende/vorige",
 	helpText: `Sneltoetsen
 
   j/k, ↑/↓     volgend item met een actie; scrollt langs tekst
+  J/K          volgend/vorig item in het detailvenster
   g/G          eerste, laatste
   pgdn/pgup    een scherm scrollen (ctrl+d/ctrl+u een half)
   enter        wat de statusregel zegt: openen, bewerken, uitvoeren
@@ -356,7 +358,8 @@ var nl = map[string]string{
   tab, f6      volgend venster: nav, regio's, hoofdvenster
                (f6 ook vanuit een formulier; ctrl+b werkt ook)
   shift+tab    vorig venster
-  q            stoppen (vraagt eerst bij niet-opgeslagen wijzigingen)
+  ctrl+n       zijbalk automatisch tonen of verbergen
+  q            venster sluiten, terug of stoppen op het eerste scherm
 
 De eigen toets van een actie voert die uit op de selectie.
 g en dan een navigatietoets opent dat item.`,

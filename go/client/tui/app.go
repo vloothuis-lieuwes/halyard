@@ -32,7 +32,7 @@ const maxDepth = 64
 
 // Keys the app uses itself. An action whose key clashes is still in its
 // menu, without the key.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k", "m", "[", "]", "alt+left", "alt+right"}
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "ctrl+n", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k", "m", "[", "]", "alt+left", "alt+right"}
 
 // appKeys are the keys the app handles before a lens sees them.
 var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v", "m", "alt+left", "alt+right"}
@@ -135,6 +135,8 @@ type pageView struct {
 	// returnFocus is the region whose page opened this task screen for
 	// needs_input; the focus goes back to it when the task closes.
 	returnFocus string
+	// A sidebar destination starts a new breadcrumb trail, retaining Back history.
+	menuRoot bool
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools string
@@ -237,6 +239,7 @@ func (r row) id() string {
 }
 
 type model struct {
+	hideSidebar bool
 	// anchor is the last screen of the stack that is not a task, at index
 	// anchorAt, for transient regions (spec 10.2.4).
 	anchor   *pageView
@@ -907,6 +910,32 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// q unwinds one visible layer before quitting. A detail pane can be open
+// while the list that opened it still has keyboard focus.
+func (m *model) qAction() (string, func() tea.Cmd) {
+	if m.focus == menuID && m.menuBoxed() {
+		return T("close"), func() tea.Cmd {
+			m.leaveMenu()
+			return nil
+		}
+	}
+	rg := m.focusedRegion()
+	if rg == nil || len(rg.paths) == 0 {
+		rg = m.escRegion()
+	}
+	if rg != nil {
+		return T("close"), func() tea.Cmd { return m.closeFrom(rg, len(rg.paths)-1) }
+	}
+	if len(m.stack) > 1 {
+		return T("back"), m.askBack
+	}
+	return T("quit"), m.quit
+}
+
+func (m *model) askBack() tea.Cmd {
+	return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+}
+
 func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	s := k.String()
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
@@ -925,12 +954,21 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	}
 	switch s {
 	case "q":
-		return m.quit()
+		_, run := m.qAction()
+		return run()
 	case "?":
 		m.openHelp()
 		return nil
 	case "tab":
 		m.cycleFocus(1)
+		return nil
+	case "ctrl+n":
+		if m.hasMenu() {
+			m.hideSidebar = !m.hideSidebar
+			if m.hideSidebar && m.focus == menuID {
+				m.leaveMenu()
+			}
+		}
 		return nil
 	case "m":
 		m.toggleMenu()
@@ -980,11 +1018,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		case len(m.stack) <= 1:
 			m.back()
 		default:
-			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+			return m.askBack()
 		}
 	case "[", "alt+left":
 		if pv.region == "" && len(m.stack) > 1 {
-			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+			return m.askBack()
 		}
 	case "]", "alt+right":
 		return m.goForward()
@@ -1226,6 +1264,15 @@ func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
 			return nil
 		}
 		return m.perform(pv, b.action, b.subject)
+	}
+	// Explicit action, control and lens keys take precedence.
+	if s == "J" || s == "K" {
+		if rg := m.adjacentPanel(); rg != nil {
+			if s == "J" {
+				return m.stepDetail(rg, 1)
+			}
+			return m.stepDetail(rg, -1)
+		}
 	}
 	return nil
 }
@@ -1821,7 +1868,11 @@ func dimMarker(lines []string) []string {
 // header just above it and has the same name, so its title is on screen. A
 // block that draws its label as a heading ([WithHeading]) may have siblings.
 func (pv *pageView) titled(i int) bool {
-	if i == 0 || pv.rows[i].block == nil {
+	if i == 0 {
+		b := pv.rows[i].block
+		return b != nil && pv.page != nil && pv.page.Subject == b.ID && b.Label != "" && b.Label == pv.page.Title
+	}
+	if pv.rows[i].block == nil {
 		return false
 	}
 	h, b := pv.rows[i-1], pv.rows[i]
@@ -2010,6 +2061,7 @@ func problemText(p halyard.Problem) string {
 const helpText = `Keys
 
   j/k, ↑/↓     next item that acts; scrolls past text
+  J/K          next/previous item in the open detail panel
   g/G          first, last
   pgdn/pgup    scroll a screen (ctrl+d/ctrl+u half)
   enter        what the status line says: open, edit, run
@@ -2030,7 +2082,8 @@ const helpText = `Keys
   tab, f6      next pane: nav, regions, main (f6 also from
                a form; ctrl+b works too)
   shift+tab    previous pane
-  q            quit (asks first about unsaved edits)
+  ctrl+n       toggle automatic or hidden sidebar
+  q            close panel, go back, or quit at the root
 
 An action's own key runs it on the selection. g then a
 navigation key opens that entry.`

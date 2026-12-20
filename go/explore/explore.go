@@ -39,6 +39,14 @@ type Config struct {
 	Confirm           bool // accept confirmation prompts when Write is set
 	Fresh             bool // compare frame results to same-position reads
 	Stream            bool // include stream snapshots as scheduled steps
+	// Feedback optionally samples instrumented application code.
+	Feedback Feedback
+	// Model optionally shares the graph between walks on the same fixture.
+	// By default each generated walk owns a fresh in-memory graph.
+	Model Model
+	// Guide biases generation only. Replay always uses the recorded steps.
+	Guide Guidance
+	Roles []RoleRule
 	// Allow filters offered actions during generation and replay.
 	Allow Filter
 	// Generate overrides a form input. Return false to use the default.
@@ -145,6 +153,7 @@ type actor struct {
 	queue  *session.Queue
 	screen *session.Session
 	stack  []h.Screen
+	links  references
 }
 
 func (a *actor) close() {
@@ -158,26 +167,35 @@ func (a *actor) current() *h.Page { return a.screen.Snapshot().Confirmed }
 
 type run struct {
 	Config
+	stalled  int
 	report   Report
 	rng      *rand.Rand
+	seenCode map[string]bool
 	bindings map[string]string
 }
 
-// Explore chooses an actor and a least-visited action family at each step.
+// Explore chooses a seeded actor and prefers untried interactions or
+// routes to them, using least-visited action families to break ties.
 // The report includes a failing step even when the interaction returns an error.
 func (c Config) Explore(ctx context.Context, seed uint64, steps int) (Report, error) {
-	return c.walk(ctx, Trace{Seed: seed}, steps, nil)
+	return c.walk(ctx, Trace{Seed: seed}, steps, nil, nil)
 }
 
 // Replay resolves each step on the current page. It never invokes a generator.
 func (c Config) Replay(ctx context.Context, t Trace) (Report, error) {
-	return c.walk(ctx, t, len(t.Steps), nil)
+	return c.walk(ctx, t, len(t.Steps), nil, nil)
 }
 
-func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, error) {
+func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[string]int) (Report, error) {
 	var zero Report
 	if n < 0 || len(c.Clients) == 0 {
 		return zero, errors.New("need clients and a nonnegative step count")
+	}
+	if c.Guide.Adaptive && c.Guide.FamilyOnly {
+		return zero, errors.New("adaptive and family-only guidance are mutually exclusive")
+	}
+	if err := c.validateRoles(); err != nil {
+		return zero, err
 	}
 	if c.Start == "" {
 		c.Start = c.Home
@@ -194,8 +212,19 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 		}
 	}
 	r := run{Config: c, rng: rand.New(rand.NewPCG(t.Seed, 0)), bindings: map[string]string{}}
+	// Include any corpus prefix in the graph. Pure replay only records
+	// edges when the caller supplied a model.
+	if n > len(t.Steps) && r.Model == nil && (!r.Guide.FamilyOnly || r.Guide.Path != "" || r.Guide.Action != "") {
+		r.Model = Model{}
+	}
 	r.report.Trace.Seed = t.Seed
 	r.report.Coverage = newCoverage()
+	if len(c.Roles) > 0 {
+		r.report.Coverage.Roles = map[string]int{}
+		for i, v := range c.Roles {
+			r.report.Coverage.Roles[v.key(i)] = 0
+		}
+	}
 	var checks []Property
 	if c.Properties != nil {
 		checks = c.Properties()
@@ -216,7 +245,17 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 		if err := r.load(ctx, a); err != nil {
 			return r.report, fmt.Errorf("actor %d start: %w", i, err)
 		}
+		if err := r.checkRole(i, a.current(), nil); err != nil {
+			return r.report, err
+		}
 		r.report.Coverage.Pages[shape(a.current())]++
+	}
+	if c.Feedback != nil {
+		r.seenCode = map[string]bool{}
+		r.report.Coverage.Code = map[string]int{}
+		if err := r.sample(ctx, 0, hits); err != nil {
+			return r.report, err
+		}
 	}
 	for i := range n {
 		if err := ctx.Err(); err != nil {
@@ -239,6 +278,11 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 			return r.report, err
 		}
 		options := r.offers(p, res, s.Actor, len(a.stack) > 1)
+		var from string
+		if r.Model != nil {
+			from = state(p, s.Actor)
+			r.Model.observe(from, options)
+		}
 		seen := map[string]bool{}
 		for _, o := range options {
 			if !seen[o.key] {
@@ -246,6 +290,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 				seen[o.key] = true
 			}
 		}
+		before := len(r.report.Coverage.Transitions) + len(r.report.Coverage.Code)
 		var move offer
 		if replay {
 			if s.From != "" && s.From != p.Path {
@@ -254,7 +299,17 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 			r.rebindInputs(res, &s)
 			move, err = match(options, s)
 		} else {
-			move, s, err = r.choose(ctx, a, p, res, options)
+			if r.Guide.Adaptive {
+				if r.report.Coverage.Policies == nil {
+					r.report.Coverage.Policies = map[string]int{}
+				}
+				r.report.Coverage.Policies[r.policy()]++
+			}
+			preferred := r.prefer(a, p, from, options)
+			move, s, err = r.choose(ctx, a, p, res, preferred)
+			if err != nil && s.Lookup == "" && len(preferred) < len(options) {
+				move, s, err = r.choose(ctx, a, p, res, remaining(options, preferred))
+			}
 		}
 		if err != nil {
 			if s.Lookup != "" {
@@ -274,7 +329,22 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
 		}
 		s.observe(out)
+		// Release the route once the target has been exercised. Continuing to
+		// steer back can trap the walk in a loop around an already-hit goal.
+		if r.Guide.Action != "" && s.Action == r.Guide.Action && (r.Guide.Path == "" || p.Path == r.Guide.Path) ||
+			r.Guide.Action == "" && r.Guide.Path != "" && (p.Path == r.Guide.Path || a.current().Path == r.Guide.Path) {
+			r.Guide.Action, r.Guide.Path = "", ""
+		}
+		if r.Guide.Follow {
+			a.links.observe(s)
+		}
 		r.report.Trace.Steps[i] = s
+		if err := r.checkRole(s.Actor, p, &s); err != nil {
+			return r.report, err
+		}
+		if err := r.checkRole(s.Actor, a.current(), nil); err != nil {
+			return r.report, err
+		}
 		if replay {
 			prev := t.Steps[i]
 			if prev.Result != "" && prev.Result != s.Result {
@@ -284,6 +354,10 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 		}
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
 		r.report.Coverage.record(move, e)
+		if r.Model != nil {
+			r.Model[from][interaction(move)][state(e.After, s.Actor)]++
+		}
+		hit(hits, "action/"+move.key+" -> "+s.Result, i+1)
 		if last != nil {
 			*last = e
 		}
@@ -296,6 +370,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 				continue
 			}
 			counts.Executions++
+			hit(hits, "property/"+check.Name, i+1)
 			if err == nil {
 				counts.Passed++
 			}
@@ -303,6 +378,16 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event) (Report, 
 			if err != nil {
 				r.report.Failure = "property/" + check.Name
 				return r.report, fmt.Errorf("step %d: %s: %w", i+1, check.Name, err)
+			}
+		}
+		if err := r.sample(ctx, i+1, hits); err != nil {
+			return r.report, err
+		}
+		if r.Guide.Adaptive && !replay {
+			if before < len(r.report.Coverage.Transitions)+len(r.report.Coverage.Code) {
+				r.stalled = 0
+			} else {
+				r.stalled++
 			}
 		}
 	}

@@ -16,24 +16,22 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/explore"
 )
 
-// A recording describes the test, never its server, credentials, reset
-// command or permission to write.
-type recording struct {
-	Version int    `json:"version"`
-	Start   string `json:"start"`
-	Actors  int    `json:"actors"`
-	Caps    string `json:"caps"`
-	Fresh   bool   `json:"fresh,omitempty"`
-	Stream  bool   `json:"stream,omitempty"`
-	explore.Trace
-}
-
 func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	var guide guidance
+	guide.flags(fs)
 	var rec recording
+	var relations string
+	if cmd == "replay" {
+		fs.StringVar(&relations, "relations", "", "check metamorphic relations from a JSON plan against a recording")
+	}
 	var n int
+	var corpusIn, corpusOut, editAction string
 	if cmd == "explore" {
+		fs.StringVar(&editAction, "concurrent-form", "", "compare two edits using this submit action (requires -write and -reset)")
+		fs.StringVar(&corpusIn, "corpus-in", "", "reuse a corpus from this fixture")
+		fs.StringVar(&corpusOut, "corpus-out", "", "create a new corpus file")
 		fs.IntVar(&n, "steps", 100, "interactions")
 		fs.Uint64Var(&rec.Seed, "seed", 1, "random seed")
 		fs.IntVar(&rec.Actors, "actors", 1, "independent interleaved clients")
@@ -42,6 +40,8 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&rec.Stream, "stream", false, "sample live streams as explicit steps")
 		fs.BoolVar(&rec.Fresh, "fresh", false, "compare frames with same-position fetches")
 	}
+	feedback := fs.String("feedback", "", "executable printing cumulative execution IDs as a JSON string array")
+	problems := fs.Bool("form-problems", false, "require field-specific form refusals to name an input")
 	write := fs.Bool("write", false, "allow submits on a disposable fixture")
 	confirm := fs.Bool("confirm", false, "also accept confirmation prompts")
 	trace := fs.String("trace", "", "create a new trace file")
@@ -60,20 +60,24 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	fail := func(err error) int { fmt.Fprintln(stderr, terminalSafe(err.Error())); return 1 }
+	if guide.distances != "" && (corpusIn == "" || *feedback == "") {
+		return fail(errors.New("distances require -corpus-in and -feedback"))
+	}
 	if replay {
-		data, err := os.ReadFile(fs.Arg(0))
-		if err != nil {
+		if err := rec.load(fs.Arg(0)); err != nil {
 			return fail(err)
-		}
-		if err = json.Unmarshal(data, &rec); err != nil {
-			return fail(err)
-		}
-		if rec.Version != 1 {
-			return fail(errors.New("unsupported trace version"))
 		}
 	}
-	if rec.Actors < 1 || rec.Actors > 64 {
-		return fail(errors.New("expected 1 to 64 actors"))
+	if err := rec.configure(fs, editAction); err != nil {
+		return fail(err)
+	}
+	if relations != "" {
+		if err := relationOptions(fs, rec, *write, *reset); err != nil {
+			return fail(err)
+		}
+	}
+	if rec.Concurrent && (rec.Actors != 2 || *reset == "" || !*write || *shrink != "" || corpusIn != "" || corpusOut != "") {
+		return fail(errors.New("concurrent forms require -write and -reset and set their own two actors and steps (no corpus or shrinking)"))
 	}
 	caps, err := manifest.ParseCaps(rec.Caps)
 	if err != nil {
@@ -106,18 +110,88 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	cfg.Start, cfg.Write, cfg.Confirm = rec.Start, *write, *confirm
-	cfg.Fresh, cfg.Stream = rec.Fresh, rec.Stream
+	cfg.Write, cfg.Confirm = *write, *confirm
+	rec.FormProblems = rec.FormProblems || *problems
+	if err := guide.configure(&cfg, rec); err != nil {
+		return fail(err)
+	}
+	if *feedback != "" {
+		cfg.Feedback = func(ctx context.Context) ([]string, error) {
+			proc := exec.CommandContext(ctx, *feedback)
+			proc.Stderr = stderr
+			data, err := proc.Output()
+			if err != nil {
+				return nil, err
+			}
+			var ids []string
+			if err = json.Unmarshal(data, &ids); err != nil {
+				return nil, err
+			}
+			if ids == nil {
+				return nil, errors.New("expected a feedback array")
+			}
+			return ids, nil
+		}
+	}
+	if relations != "" {
+		cfg.Reset = restore
+		if err := runRelations(ctx, cfg, rec.Trace, relations, stdout); err != nil {
+			return fail(err)
+		}
+		return 0
+	}
 	var rep explore.Report
-	if replay {
+	corpus := explore.Corpus{}
+	if rec.Concurrent {
+		if !replay {
+			rec.Trace, err = cfg.EditTrace(ctx, rec.Seed, editAction)
+			if err != nil {
+				return fail(err)
+			}
+		}
+		cfg.Reset = restore
+		reports, e := cfg.CheckEdits(ctx, rec.Trace)
+		rep, err = reports[1], e
+		fmt.Fprintf(stdout, "refreshed control %d steps, stale variant %d steps\n", len(reports[0].Trace.Steps), len(rep.Trace.Steps))
+		if len(rep.Trace.Steps) == 0 {
+			rep = reports[0]
+		}
+	} else if corpusIn != "" || corpusOut != "" {
+		if corpusIn != "" {
+			data, readErr := os.ReadFile(corpusIn)
+			if readErr != nil {
+				return fail(readErr)
+			}
+			if err = json.Unmarshal(data, &corpus); err != nil {
+				return fail(err)
+			}
+		}
+		rep, err = cfg.Extend(ctx, corpus, rec.Seed, n)
+		if err == nil {
+			if e := writeReport(corpusOut, corpus); e != nil {
+				return fail(e)
+			}
+		}
+	} else if replay {
 		rep, err = cfg.Replay(ctx, rec.Trace)
 	} else {
 		rep, err = cfg.Explore(ctx, rec.Seed, n)
 	}
-	rec.Version, rec.Trace = 1, rep.Trace
+	if err == nil {
+		if e := guide.save(cfg); e != nil {
+			return fail(e)
+		}
+	}
+	rec.Version = 1
+	if !rec.Concurrent {
+		rec.Trace = rep.Trace
+	}
 	cov := rep.Coverage
 	fmt.Fprintf(stdout, "seed %d, %d steps, %d page shapes, %d action families, %d transitions, results %s\n",
-		rec.Seed, len(rec.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
+		rec.Seed, len(rep.Trace.Steps), len(cov.Pages), len(cov.Actions), len(cov.Transitions), terminalSafe(fmt.Sprint(cov.Results)))
+	if *feedback != "" {
+		fmt.Fprintf(stdout, "%d execution IDs beyond startup\n", len(cov.Code))
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, terminalSafe(err.Error()))
 	}
@@ -149,18 +223,4 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
-}
-
-func writeReport(path string, v any) error {
-	if path == "" {
-		return nil
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	err = enc.Encode(v)
-	return errors.Join(err, f.Close())
 }

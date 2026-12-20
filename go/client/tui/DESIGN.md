@@ -60,11 +60,12 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   middle the screens of the stack, the page actions of weight `main` with
   their keys (the toolbar, core 6.1.5), the filter line (the first query form of the page,
   with the page's current query; `/` opens its inputs), then the page;
-  the trailing regions on the right. Below 140 columns a left column
+  the trailing regions on the right. Below 140 columns (180 with a trailing pane) a left column
   that holds only the menu is not drawn, so the page keeps the whole
   width: `m` opens the menu as a box over the page, at most 60 cells
   wide, and `m` or `esc` closes it (core 10.6 lets a terminal offer the
-  menu behind a key). A choice in the box that opens a screen or a region
+  menu behind a key). `ctrl+n` switches between automatic and hidden
+  sidebar for the session. A choice in the box that opens a screen or a region
   page closes it. The title line then starts with the app's title. When
   side columns would leave the main column fewer than 70 cells, a left
   column that holds only the menu steps aside until it has the keyboard,
@@ -86,13 +87,18 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   selection (4.1.2), `esc` or `backspace` closes the top page of the last
   overlay, else of a drawn trailing region, that holds a page the user
   opened (such as a detail panel), else goes back, else gives the menu
-  the keyboard. `[` or alt+← goes back; `]` or alt+→ goes forward: it
+  the keyboard. With a detail open, `J` and `K` step to the next and
+  previous distinct detail in the main page’s block order from either pane.
+  The list cursor follows the detail, so closing it returns to that row.
+  `[` or alt+← goes back; `]` or alt+→ goes forward: it
   opens again, fetched anew, the last screen the user left with back.
   Any other navigation clears what forward holds (at most 20 screens),
   and a task closed with back is not kept, as it belongs to its anchor
   (core 10.2.4). A lens that lists `[` or `]` among its keys, such as
   the timeline's period, keeps them. `r` reloads (and ends a reconnect
-  wait), `q` quits, after asking first when an edit is unsaved. An action's `key` hint runs it directly on the selection, unless
+  wait). `q` closes the current panel or goes back one screen, quitting only
+  at the root. Unsaved edits still prompt before leaving.
+  An action's `key` hint runs it directly on the selection, unless
   it clashes with one of these.
 - Accelerators: a menu of actions (`p`, `a`, `e`, bulk, mark and group
   menus) gives each entry without a key of its own a letter the client

@@ -143,7 +143,7 @@ export function weightClass(a: Action): string {
 export function actionButtons(ctx: PageContext, actions: Action[]): View {
   if (actions.length === 0) return nothing;
   return html`<div class="hy-header-actions">${actions.map(
-    (a) => html`<button type="button" class=${weightClass(a)} title=${a.help ?? nothing} ?disabled=${ctx.isRunning(a.id)}
+    (a) => html`<button type="button" data-hy-header-action=${a.id} class=${weightClass(a)} title=${a.help ?? nothing} ?disabled=${ctx.isRunning(a.id)}
       @click=${() => ctx.perform(a)}>${t(a.label)}${a.key ? html`<kbd>${a.key}</kbd>` : nothing}</button>`,
   )}</div>`;
 }

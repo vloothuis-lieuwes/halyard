@@ -348,6 +348,7 @@ export class HalyardAppElement extends LitElement {
    */
   private lastBase: ScreenState | null = null;
   private lastTask: ScreenState | null = null;
+  private taskTrigger: { screen: string; action: string } | null = null;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: Palette | null = null;
   private shortcuts = false;
@@ -561,6 +562,12 @@ export class HalyardAppElement extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // Removing an open dialog loses its native focus restoration. Close it
+    // while the invoking control is still connected, after navigation has
+    // accepted dismissal (including any unsaved-draft guard).
+    if (this.nav?.current?.intent !== "task") {
+      this.querySelector<HTMLDialogElement>(":scope > .hy-app > main > dialog.hy-task[open]")?.close();
+    }
     if (changed.has("renderers")) this.addStylesheets();
     // The client reads the token for every request, so a new token needs no restart.
     if (
@@ -607,6 +614,7 @@ export class HalyardAppElement extends LitElement {
     this.progress = false;
     this.lastBase = null;
     this.lastTask = null;
+    this.taskTrigger = null;
     this.closePalette();
     this.shortcuts = false;
     this.presenting = null;
@@ -702,6 +710,15 @@ export class HalyardAppElement extends LitElement {
     const sig = nav.stack.map((e) => e.key).join(" ");
     if (sig !== this.stackSig) {
       this.stackSig = sig;
+      // Responsive layouts can replace the original button while its task
+      // is open. Remember the action within its original screen.
+      if (nav.current?.intent === "task") {
+        const button = document.activeElement?.closest<HTMLElement>("[data-hy-header-action]");
+        const screen = button?.closest<HTMLElement>("[data-hy-screen]")?.dataset.hyScreen;
+        const action = button?.dataset.hyHeaderAction;
+        if (button && screen && action && this.contains(button) && screen === this.visible()[0])
+          this.taskTrigger = { screen, action };
+      }
       this.menuView = null;
       if (this.anchor?.key !== nav.stack.findLast(e => e.intent !== "task")?.key) this.sheet = null;
     }
@@ -1652,6 +1669,15 @@ export class HalyardAppElement extends LitElement {
   }
 
   protected override updated(): void {
+    if (this.taskTrigger && this.nav?.current?.intent !== "task") {
+      const { screen, action } = this.taskTrigger;
+      this.taskTrigger = null;
+      if (screen === this.nav?.current?.key && document.activeElement === document.body) {
+        this.querySelector<HTMLElement>(
+          `[data-hy-screen="${CSS.escape(screen)}"] [data-hy-header-action="${CSS.escape(action)}"]`,
+        )?.focus({ preventScroll: true });
+      }
+    }
     // A sheet whose region has no page any more, such as after its close control, is closed.
     if (this.sheet && !this.sheetRegion(this.sheet.id)) this.closeSheet();
     // Presenting ends when its screen is left, or no longer draws the deck: gone, refused or a failed lens.

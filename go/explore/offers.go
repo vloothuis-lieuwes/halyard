@@ -14,6 +14,9 @@ import (
 
 // Coverage counts structural page shapes, interaction families and observed edges.
 type Coverage struct {
+	Policies         map[string]int            `json:"policies,omitempty"`
+	Roles            map[string]int            `json:"roles,omitempty"`
+	Code             map[string]int            `json:"code,omitempty"` // first one-based step per execution ID after startup
 	Offered          map[string]int            `json:"offered"`
 	Outcomes         map[string]map[string]int `json:"outcomes"`
 	Forms            map[string]int            `json:"forms"`
@@ -187,7 +190,7 @@ func (r *run) choose(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 		o := group[r.rng.IntN(len(group))]
 		s := o.step
 		if o.action != nil && action.IsFormAction(o.action) {
-			values, ok, err := r.values(ctx, a, p, res, o, &s)
+			values, ok, err := r.values(ctx, a, p, res, o, &s, o.step.Change)
 			if err != nil {
 				return o, s, err
 			}

@@ -12,12 +12,12 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
-func (r *run) values(ctx context.Context, a *actor, p *h.Page, res *action.Resolver, o offer, s *Step) (map[string]any, bool, error) {
+func (r *run) values(ctx context.Context, a *actor, p *h.Page, res *action.Resolver, o offer, s *Step, only string) (map[string]any, bool, error) {
 	inputs, _ := res.Form(o.action.Form)
 	typed := map[string]any{}
 	for _, f := range inputs {
 		in := f.In
-		if in.Readonly || o.step.Change != "" && in.Name != o.step.Change {
+		if in.Readonly || only != "" && in.Name != only {
 			continue
 		}
 		if r.Generate != nil {
@@ -26,7 +26,7 @@ func (r *run) values(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 				continue
 			}
 		}
-		if o.step.Change == "" && !in.Required && r.rng.IntN(3) == 0 {
+		if only == "" && !in.Required && r.rng.IntN(3) == 0 {
 			continue
 		}
 		if in.Input == action.InputRelation {
@@ -43,6 +43,9 @@ func (r *run) values(ctx context.Context, a *actor, p *h.Page, res *action.Resol
 					}
 				}
 				if len(ids) > 0 {
+					if preferred := a.links.choices(ids); len(preferred) > 0 {
+						ids = preferred
+					}
 					typed[in.Name] = ids[r.rng.IntN(len(ids))]
 				}
 			}
