@@ -490,8 +490,8 @@ export interface LensOptions<P> {
   /**
    * Where the app draws a menu page (spec 10.6) this lens draws: in the
    * sidebar or in a bar at the top of the window. Default: the sidebar. A
-   * narrow window and a page that fails check always use the sidebar's
-   * narrow form. See {@link Host.menuPlacement}.
+   * page that fails check goes in the sidebar, and a narrow window keeps
+   * its own menu view. See {@link Host.menuPlacement}.
    */
   placement?: (page: Page, props: P) => MenuPlacement;
 }

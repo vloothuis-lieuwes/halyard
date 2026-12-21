@@ -3,6 +3,9 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Lit: a menu lens may ask for its menu page to go in a bar at the top of a
+  wide window (`LensOptions.placement`, `MenuPlacement`). `Host` gains
+  `menuPlacement()`, so a custom `Host` must add it.
 - Core 6.5.4: a stored autosave change shows nothing. A client shows
   "saving" only after about 2 seconds, and shows a failure as before.
   Lit: `SAVED_MS` becomes `SLOW_SAVE_MS`, the state `saved` is gone, and
