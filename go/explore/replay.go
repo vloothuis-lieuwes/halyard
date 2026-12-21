@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	h "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
@@ -23,20 +22,6 @@ func signature(o offer, err error) string {
 		return fmt.Sprintf("%s HTTP %d %s", o.key, pe.Status, pe.Problem.Code)
 	}
 	return o.key + " " + err.Error()
-}
-
-func (s *Step) observe(out *h.Outcome) {
-	s.Result, s.Focus, s.Choice, s.To = "navigate", "", "", ""
-	if out == nil {
-		return
-	}
-	s.Result, s.Focus, s.To = out.Outcome, out.Focus, out.To
-	if out.Choice != nil {
-		s.Choice = out.Choice.Value
-	}
-	for _, pr := range out.Refused {
-		s.Result += "/" + pr.Code
-	}
 }
 
 // Only bind identifiers returned by the server, never positions or user text.

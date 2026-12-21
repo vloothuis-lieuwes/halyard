@@ -13,6 +13,7 @@ import (
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/client/journey"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
@@ -31,6 +32,11 @@ type SubmitGenerator func(*rand.Rand, *h.Page, Step) h.SubmitValues
 
 // Config is reusable. All actors start at Start (default Home).
 type Config struct {
+	// RecordJourney retains the portable transcript in Report.
+	RecordJourney bool
+	// CheckJourney runs once per successful walk, including shrink trials.
+	// Return a stable property name on failure, or an error for harness faults.
+	CheckJourney      func(context.Context, *Journey) (string, error)
 	Clients           []session.Client
 	Home, Start, Menu string
 	Catalog           *manifest.Catalog // nil means baseline
@@ -73,26 +79,8 @@ type Event struct {
 	Client        session.Client
 }
 
-// Step identifies an offered action or a client operation (back, menu, refresh, stream).
-// Actor is zero based. Change names the one input of an autosave.
-type Step struct {
-	Actor    int            `json:"actor,omitempty"`
-	Op       string         `json:"op,omitempty"`
-	Action   string         `json:"action,omitempty"`
-	Subject  string         `json:"subject,omitempty"`
-	Subjects []string       `json:"subjects,omitempty"`
-	Target   string         `json:"target,omitempty"`
-	Field    string         `json:"field,omitempty"`
-	Change   string         `json:"change,omitempty"`
-	Lookup   string         `json:"lookup,omitempty"` // stop at a failed relation lookup
-	Values   h.SubmitValues `json:"values,omitempty"`
-	// Recorded observations guard replay and rebind generated identities.
-	From   string `json:"from,omitempty"`
-	Result string `json:"result,omitempty"`
-	Focus  string `json:"focus,omitempty"`
-	Choice string `json:"choice,omitempty"`
-	To     string `json:"to,omitempty"`
-}
+// Step identifies an offered action or a client operation.
+type Step = journey.Step
 
 type Trace struct {
 	Seed  uint64 `json:"seed"`
@@ -100,6 +88,7 @@ type Trace struct {
 }
 
 type Report struct {
+	Journey  *Journey `json:",omitempty"`
 	Trace    Trace
 	Coverage Coverage
 	Failure  string // stable property or check name, empty for an invalid trace
@@ -149,11 +138,12 @@ func HTTP(ctx context.Context, base string, caps manifest.Caps, tokens ...string
 }
 
 type actor struct {
-	client session.Client
-	queue  *session.Queue
-	screen *session.Session
-	stack  []h.Screen
-	links  references
+	capture *capture
+	client  session.Client
+	queue   *session.Queue
+	screen  *session.Session
+	stack   []h.Screen
+	links   references
 }
 
 func (a *actor) close() {
@@ -237,9 +227,17 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.report.Coverage.Properties[check.Name] = CheckCounts{}
 		}
 	}
+	if c.RecordJourney || c.CheckJourney != nil {
+		r.report.Journey = &Journey{Version: 1, Seed: fmt.Sprint(t.Seed), Home: c.Home, Start: c.Start, Menu: c.Menu, Events: []Interaction{}}
+	}
 	actors := make([]*actor, len(c.Clients))
 	for i, cl := range c.Clients {
-		a := &actor{client: cl, queue: session.NewQueue(cl, session.QueueOptions{}), stack: []h.Screen{{Path: c.Start}}}
+		a := &actor{client: cl, stack: []h.Screen{{Path: c.Start}}}
+		if r.report.Journey != nil {
+			a.capture = &capture{Client: cl}
+			cl = a.capture
+		}
+		a.queue = session.NewQueue(cl, session.QueueOptions{})
 		actors[i] = a
 		defer a.close()
 		if err := r.load(ctx, a); err != nil {
@@ -328,7 +326,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			}
 			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
 		}
-		s.observe(out)
+		s.Observe(out)
 		// Release the route once the target has been exercised. Continuing to
 		// steer back can trap the walk in a loop around an already-hit goal.
 		if r.Guide.Action != "" && s.Action == r.Guide.Action && (r.Guide.Path == "" || p.Path == r.Guide.Path) ||
@@ -353,6 +351,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.bind(prev, s)
 		}
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
+		if j := r.report.Journey; j != nil {
+			j.Events = append(j.Events, Interaction{Step: s, Before: p, Submit: a.capture.sent.Swap(nil), Outcome: out, Stack: append([]h.Screen(nil), a.stack...), After: e.After})
+		}
 		r.report.Coverage.record(move, e)
 		if r.Model != nil {
 			r.Model[from][interaction(move)][state(e.After, s.Actor)]++
@@ -389,6 +390,16 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			} else {
 				r.stalled++
 			}
+		}
+	}
+	if c.CheckJourney != nil {
+		name, err := c.CheckJourney(ctx, r.report.Journey)
+		if err != nil {
+			return r.report, fmt.Errorf("journey checker: %w", err)
+		}
+		if name != "" {
+			r.report.Failure = "journey/" + name
+			return r.report, fmt.Errorf("journey property %s failed", name)
 		}
 	}
 	return r.report, nil

@@ -319,3 +319,90 @@ private struct MoveFixture: Decodable {
         try JSONEncoder().encode(rows).write(to: URL(fileURLWithPath: dir).appendingPathComponent("swift.json"))
     }
 }
+
+@MainActor @Test func portableJourney() async throws {
+    let path = ProcessInfo.processInfo.environment["HALYARD_JOURNEY"]
+    let source = path.map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().appendingPathComponent("../../../spec/client-journey.json")
+    let journey = try JSONDecoder().decode(Journey.self, from: Data(contentsOf: source))
+    var saved = Set<String>()
+    try await journey.replay { event in
+        if let sent = event.submit {
+            let focus = try #require(event.step.focus)
+            #expect(saved.insert(focus).inserted)
+            let task = try #require(event.after.blocks.first { $0.id.string == focus })
+            #expect(task.label == sent.values?["title"]?.stringValue)
+        }
+    }
+    #expect(saved.count == 2)
+    #if os(macOS)
+    try await renderJourney(journey)
+    #endif
+}
+
+#if os(macOS)
+import SwiftUI
+import AppKit
+
+@MainActor private func renderJourney(_ journey: Journey) async throws {
+    _ = NSApplication.shared
+    var stack = [Screen(path: journey.start)]
+    for event in journey.events {
+        let client = StubClient(event.before)
+        if let answer = event.outcome { await client.set(outcome: answer, gone: false) }
+        let session = PageSession(client: client, path: event.before.path)
+        defer { session.close() }
+        _ = try await session.load()
+        let context = PageContext(session: session, renderers: Renderers(),
+            hooks: ScreenHooks(stack: { stack }, navigate: { nav, _ in
+                stack = navigate(stack, nav, home: journey.home)
+            }))
+        let host = NSHostingView(rootView: PageContent(page: event.before).environment(context))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 640),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        func titleInput(_ view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            for child in view.subviews {
+                if let field = titleInput(child) { return field }
+            }
+            return nil
+        }
+        if let sent = event.submit {
+            try await until { titleInput(host) != nil }
+            let input = try #require(titleInput(host))
+            #expect(input.bounds.height > 0)
+            #expect(window.makeFirstResponder(input))
+            let title = try #require(event.step.values?["title"]?.stringValue)
+            let editor = try #require(input.currentEditor())
+            editor.string = title
+            NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: input)
+            context.submitMain("form:new")
+            try await until { await client.submits.count == 1 && session.pending.isEmpty && stack == event.stack }
+            #expect(await client.submits == [sent])
+        } else {
+            context.perform(try action(context, "new"))
+        }
+        #expect(stack == event.stack)
+    }
+}
+#endif
+
+@MainActor @Test func portableRefusal() async throws {
+    let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../../spec/client-refusal.json")
+    let journey = try JSONDecoder().decode(Journey.self, from: Data(contentsOf: source))
+    var labels: [String] = []
+    try await journey.replay { labels.append($0.after.blocks[0].label ?? "") }
+    #expect(labels == ["Alpha", "Alpha saved", "Alpha corrected"])
+}
+
+@MainActor @Test func portableApp() async throws {
+    guard let path = ProcessInfo.processInfo.environment["HALYARD_APP_JOURNEY"] else { return }
+    let journey = try JSONDecoder().decode(Journey.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    try await journey.replay { _ in }
+}

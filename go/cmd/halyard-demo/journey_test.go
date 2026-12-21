@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/rand/v2"
 	"os"
 	"strconv"
 	"testing"
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/explore"
 )
@@ -70,6 +73,88 @@ func TestBrowserJourney(t *testing.T) {
 		}
 		defer f.Close()
 		if err = json.NewEncoder(f).Encode(report.Trace); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Exercise form defaults, task navigation and a server-assigned focus ID.
+func TestPortableJourney(t *testing.T) {
+	srv, _ := serve(t)
+	caps, err := manifest.NewCaps(h.NavCap, h.ManyCap, h.EditCap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := explore.HTTP(t.Context(), srv.URL+"/halyard", caps, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write, c.RecordJourney = true, true
+	c.Start = "/board"
+	c.Allow = func(_ *h.Page, s explore.Step) bool { return s.Action == "new" || s.Action == "add" }
+	c.Generate = func(r *rand.Rand, _ *h.Page, f action.FormInput) (any, bool) {
+		switch f.In.Name {
+		case "title":
+			return fmt.Sprintf("Résumé %d", r.Uint32()), true
+		case "priority":
+			return "normal", true
+		case "due":
+			return "", true
+		}
+		return nil, false
+	}
+	seed := uint64(42)
+	if raw := os.Getenv("HALYARD_JOURNEY_SEED"); raw != "" {
+		seed, err = strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep, err := c.Explore(t.Context(), seed, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range rep.Journey.Events {
+		if i%2 == 1 && (e.Submit == nil || e.Step.Focus == "" || e.After.Path != "/board") {
+			t.Fatalf("step %d: %+v", i, e.Step)
+		}
+	}
+	writeJourney(t, os.Getenv("HALYARD_JOURNEY_OUT"), rep.Journey)
+}
+
+// A stable second seed covers interleaved navigation, stale reads, moves
+// and stream snapshots in the general drivers, independently of form UI.
+func TestPortableWalk(t *testing.T) {
+	srv, _ := serve(t)
+	caps, err := manifest.NewCaps(h.NavCap, h.ManyCap, h.EditCap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := explore.HTTP(t.Context(), srv.URL+"/halyard", caps, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write, c.Stream, c.RecordJourney = true, true, true
+	rep, err := c.Explore(t.Context(), 71, 65)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeJourney(t, os.Getenv("HALYARD_WALK_OUT"), rep.Journey)
+}
+
+func writeJourney(t *testing.T, path string, j *explore.Journey) {
+	t.Helper()
+	if path != "" {
+		data, err := json.Marshal(j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err = f.Write(data); err != nil {
 			t.Fatal(err)
 		}
 	}
