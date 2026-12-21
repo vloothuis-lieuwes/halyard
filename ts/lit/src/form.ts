@@ -407,7 +407,7 @@ export function formActions(ctx: PageContext, id: string): Action[] {
  */
 export function drawnFormActions(ctx: PageContext, id: string): Action[] {
   // A local rule may hide a form action while the draft does not need it.
-  return ctx.markupActions(id).filter((a) => actionForm(a) === id && !ctx.formActionHidden(a));
+  return ctx.markupActions(id).filter((a) => actionForm(a) === id);
 }
 
 /** The input block id a form event came from, or null. */
@@ -449,7 +449,7 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
   const auto = ctx.resolver?.autosaveAction(m.id) ?? null;
   const enter = (): Action | null => {
     const a = ctx.resolver?.enterAction(m.id) ?? null;
-    return a && !ctx.formActionHidden(a) ? a : null;
+    return a ? a : null;
   };
   const run = (a: Action, form: HTMLFormElement): void => ctx.performForm(a, m.id, form);
   const keep = (e: Event): void => {

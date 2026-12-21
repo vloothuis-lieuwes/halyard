@@ -421,10 +421,40 @@ import AppKit
     var r = Renderers()
     r.formActionPresentation = { _, draft in draft["q"] == .string("show") ? [] : ["save"] }
     let c = PageContext(session: session, renderers: r) { _, _ in }
+    let save = try #require(p.actions?.first { $0.id == "save" })
     #expect(!c.markupActions("find").contains { $0.id == "save" })
     c.setTyped("in:q", .string("bug"))
+    #expect(await c.submit(save, subject: nil, target: nil, field: nil, values: [:]) == nil)
     c.submitMain("find")
+    c.perform(save)
+    try await Task.sleep(for: .milliseconds(100))
     #expect(await client.submits.isEmpty)
     c.setTyped("in:q", .string("show"))
     #expect(c.markupActions("find").contains { $0.id == "save" })
+    var refusal = Problem(code: "invalid")
+    refusal.path = "/values/q"
+    var refused = Outcome(outcome: "refused")
+    refused.refused = [refusal]
+    await client.set(outcome: refused, gone: false)
+    c.submitMain("find")
+    for _ in 0..<100 where session.problems.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(await client.submits.count == 1)
+    c.setTyped("in:q", .string("bug"))
+    #expect(c.markupActions("find").contains { $0.id == "save" })
+}
+
+@MainActor @Test func aFormActionPresentationHidesAPageScopedAction() async throws {
+    var p = board()
+    p.actions?.removeAll { $0.id == "search" }
+    let i = try #require(p.actions?.firstIndex { $0.id == "save" })
+    p.actions?[i].props = ["test.hide": .bool(true)]
+    p.actions?[i].scope = Scope(level: "page")
+    let session = PageSession(client: StubClient(p), path: "/board")
+    try await session.load()
+    var r = Renderers()
+    r.formActionPresentation = { _, draft in draft["q"] == .string("show") ? [] : ["save"] }
+    let c = PageContext(session: session, renderers: r) { _, _ in }
+    #expect(!c.pageActions.contains { $0.id == "save" })
+    c.setTyped("in:q", .string("show"))
+    #expect(c.pageActions.contains { $0.id == "save" })
 }

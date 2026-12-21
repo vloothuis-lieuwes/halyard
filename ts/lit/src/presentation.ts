@@ -73,6 +73,7 @@ export function present(
     if (found) break;
   }
   let foundActions = false;
+  let failed = false;
   for (const action of actions) {
     for (const [key, fn] of actionRules) {
       if (!action.props || !Object.hasOwn(action.props, key)) continue;
@@ -82,11 +83,13 @@ export function present(
         for (const a of actions) if (hidden.has(a.id)) advice.actions.add(a.id);
         foundActions = true;
       } catch {
+        // Keep the advice, so the next edit runs the rule again.
+        failed = true;
         console.warn("halyard: form action presentation failed, showing every action");
       }
       break;
     }
     if (foundActions) break;
   }
-  return found || foundActions ? advice : null;
+  return found || foundActions || failed ? advice : null;
 }

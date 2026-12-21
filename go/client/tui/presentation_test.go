@@ -4,6 +4,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -73,9 +75,59 @@ func TestFormActionPresentationHidesAction(t *testing.T) {
 			t.Fatal("post row is drawn or focusable")
 		}
 	}
+	if h.m.formAction(pv, post, "form") != nil {
+		t.Fatal("a hidden action runs")
+	}
+	postRow := slices.IndexFunc(pv.rows, func(r row) bool { return r.action != nil && r.action.ID == "post" })
 	f := h.m.pageForm(pv, "form", 0)
 	f.update(h.m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
-	if pv.actionHidden(post) || pv.enterAction("form") == nil {
+	if pv.actionHidden(post) || pv.enterAction("form") == nil || !pv.stop(postRow) {
 		t.Fatal("post stays hidden after the toggle")
+	}
+	f.update(h.m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if !pv.actionHidden(post) || pv.stop(postRow) {
+		t.Fatal("post stays a stop after the toggle is off again")
+	}
+	for _, c := range []struct {
+		p    halyard.Problem
+		want bool
+	}{
+		{halyard.Problem{Code: "invalid", Path: "/values/text"}, false},
+		{halyard.Problem{Code: "invalid", Path: "/values/text", Subject: "form"}, false},
+		{halyard.Problem{Code: "invalid", Path: "/values/text", Subject: "other"}, true},
+		{halyard.Problem{Code: "invalid", Path: "/values/else"}, true},
+	} {
+		pv.snap.Problems = []halyard.Problem{c.p}
+		if got := pv.actionHidden(post); got != c.want {
+			t.Errorf("refusal %+v: hidden %v, want %v", c.p, got, c.want)
+		}
+	}
+}
+
+func TestFormActionPresentationHidesPageScopedAction(t *testing.T) {
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/test", Title: "Test", Position: "1",
+		Blocks:  []halyard.Block{inputBlock("a", "Open", halyard.Props{"name": "open", "input": "boolean"})},
+		Markup:  []halyard.Markup{{ID: "form", Kind: baseline.TypeFormV1, Label: "Form", Start: "a", End: "a"}},
+		Actions: []halyard.Action{{ID: "post", Label: "Post", Kind: halyard.KindSubmit, Weight: "main", Key: "x", Form: "form", Scope: halyard.Scope{Level: halyard.LevelPage}, Props: halyard.Props{"test.open": true}}}}
+	h := newHarness(t, p, nil)
+	h.m.r.FormActionPresentation = func(_ halyard.Props, draft map[string]any) map[string]bool {
+		return map[string]bool{"post": draft["open"] != true}
+	}
+	h.untilStatic()
+	pv := h.m.top()
+	if len(pv.pageActions()) != 0 || strings.Contains(pv.tools, "Post") {
+		t.Fatalf("hidden page action is offered: %q", pv.tools)
+	}
+	h.m.pageForm(pv, "form", 0).update(h.m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if len(pv.pageActions()) != 1 || !strings.Contains(pv.tools, "Post") {
+		t.Fatalf("page action stays hidden: %q", pv.tools)
+	}
+}
+
+func TestFormActionPresentationPanicHidesNothing(t *testing.T) {
+	r := NewRenderers()
+	r.FormActionPresentation = func(halyard.Props, map[string]any) map[string]bool { panic("bad") }
+	if got := r.hiddenFormActions(nil, nil); got != nil {
+		t.Fatal(got)
 	}
 }
