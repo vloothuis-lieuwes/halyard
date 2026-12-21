@@ -1,0 +1,1699 @@
+{
+  "version": 1,
+  "seed": "42",
+  "home": "/board",
+  "start": "/board",
+  "menu": "/_menu",
+  "events": [
+    {
+      "step": {
+        "action": "new",
+        "from": "/board",
+        "result": "navigate"
+      },
+      "before": {
+        "halyard": "2.1",
+        "path": "/board",
+        "title": "Board",
+        "position": "1",
+        "blocks": [
+          {
+            "id": "T-4",
+            "type": "halyard.entry@1",
+            "label": "Try magic move",
+            "match": "task:T-4",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "low"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-5",
+            "type": "halyard.entry@1",
+            "label": "Ship it",
+            "match": "task:T-5",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Dita"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                },
+                {
+                  "label": "Due",
+                  "value": "2027-01-15"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-2",
+            "type": "halyard.entry@1",
+            "label": "Build the Swift client",
+            "match": "task:T-2",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Bo"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "label": "Due",
+                  "value": "2026-12-10"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-3",
+            "type": "halyard.entry@1",
+            "label": "Draw the board",
+            "match": "task:T-3",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Chen"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-1",
+            "type": "halyard.entry@1",
+            "label": "Write the spec",
+            "match": "task:T-1",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "To do",
+            "start": "T-4",
+            "end": "T-5"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "T-2",
+            "end": "T-3"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "T-1",
+            "end": "T-1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/task/{id}",
+            "prefetch": "visible"
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move to",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move",
+            "submit": true
+          },
+          {
+            "id": "owner",
+            "kind": "open",
+            "label": "Change owner",
+            "scope": {
+              "level": "field",
+              "field": "owner"
+            },
+            "to": "/task/{id}/owner",
+            "intent": "task",
+            "prefetch": "intent"
+          },
+          {
+            "id": "remove",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "scope": {
+              "level": "block"
+            },
+            "confirm": "Delete this task?",
+            "submit": true
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/board/new",
+            "intent": "task",
+            "prefetch": "intent"
+          }
+        ],
+        "classes": {
+          "task": {
+            "actions": [
+              "move",
+              "done",
+              "remove"
+            ],
+            "edit": [
+              "owner"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "stack": [
+        {
+          "path": "/board"
+        },
+        {
+          "path": "/board/new",
+          "intent": "task"
+        }
+      ],
+      "after": {
+        "halyard": "2.1",
+        "path": "/board/new",
+        "title": "New task",
+        "position": "1",
+        "blocks": [
+          {
+            "id": "in:title",
+            "type": "halyard.input@1",
+            "label": "Title",
+            "props": {
+              "help": "One line.",
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "in:priority",
+            "type": "halyard.input@1",
+            "label": "Priority",
+            "props": {
+              "choices": [
+                {
+                  "label": "low",
+                  "value": "low"
+                },
+                {
+                  "label": "normal",
+                  "value": "normal"
+                },
+                {
+                  "label": "high",
+                  "value": "high"
+                }
+              ],
+              "input": "choice",
+              "name": "priority",
+              "value": "normal"
+            }
+          },
+          {
+            "id": "in:due",
+            "type": "halyard.input@1",
+            "label": "Due",
+            "props": {
+              "input": "date",
+              "name": "due"
+            }
+          },
+          {
+            "id": "side:hint",
+            "type": "halyard.entry@1",
+            "label": "New tasks start in To do."
+          }
+        ],
+        "markup": [
+          {
+            "id": "form:new",
+            "kind": "halyard.form@1",
+            "label": "New task",
+            "start": "in:title",
+            "end": "in:due"
+          },
+          {
+            "id": "side",
+            "kind": "halyard.section@1",
+            "label": "Create",
+            "start": "side:hint",
+            "end": "side:hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "add",
+            "kind": "submit",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "form:new",
+            "submit": true
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "action": "add",
+        "subject": "form:new",
+        "values": {
+          "due": "",
+          "priority": "normal",
+          "title": "Résumé 796400419"
+        },
+        "from": "/board/new",
+        "result": "stored",
+        "focus": "T-6"
+      },
+      "before": {
+        "halyard": "2.1",
+        "path": "/board/new",
+        "title": "New task",
+        "position": "1",
+        "blocks": [
+          {
+            "id": "in:title",
+            "type": "halyard.input@1",
+            "label": "Title",
+            "props": {
+              "help": "One line.",
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "in:priority",
+            "type": "halyard.input@1",
+            "label": "Priority",
+            "props": {
+              "choices": [
+                {
+                  "label": "low",
+                  "value": "low"
+                },
+                {
+                  "label": "normal",
+                  "value": "normal"
+                },
+                {
+                  "label": "high",
+                  "value": "high"
+                }
+              ],
+              "input": "choice",
+              "name": "priority",
+              "value": "normal"
+            }
+          },
+          {
+            "id": "in:due",
+            "type": "halyard.input@1",
+            "label": "Due",
+            "props": {
+              "input": "date",
+              "name": "due"
+            }
+          },
+          {
+            "id": "side:hint",
+            "type": "halyard.entry@1",
+            "label": "New tasks start in To do."
+          }
+        ],
+        "markup": [
+          {
+            "id": "form:new",
+            "kind": "halyard.form@1",
+            "label": "New task",
+            "start": "in:title",
+            "end": "in:due"
+          },
+          {
+            "id": "side",
+            "kind": "halyard.section@1",
+            "label": "Create",
+            "start": "side:hint",
+            "end": "side:hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "add",
+            "kind": "submit",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "form:new",
+            "submit": true
+          }
+        ]
+      },
+      "submit": {
+        "path": "/board/new",
+        "position": "1",
+        "action": "add",
+        "subject": "form:new",
+        "values": {
+          "due": "",
+          "priority": "normal",
+          "title": "Résumé 796400419"
+        },
+        "stack": [
+          {
+            "path": "/board"
+          },
+          {
+            "path": "/board/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "outcome": {
+        "outcome": "stored",
+        "frame": {
+          "position": "2",
+          "page": {
+            "halyard": "2.1",
+            "path": "/board/new",
+            "title": "New task",
+            "position": "2",
+            "blocks": [
+              {
+                "id": "in:title",
+                "type": "halyard.input@1",
+                "label": "Title",
+                "props": {
+                  "help": "One line.",
+                  "name": "title",
+                  "required": true
+                }
+              },
+              {
+                "id": "in:priority",
+                "type": "halyard.input@1",
+                "label": "Priority",
+                "props": {
+                  "choices": [
+                    {
+                      "label": "low",
+                      "value": "low"
+                    },
+                    {
+                      "label": "normal",
+                      "value": "normal"
+                    },
+                    {
+                      "label": "high",
+                      "value": "high"
+                    }
+                  ],
+                  "input": "choice",
+                  "name": "priority",
+                  "value": "normal"
+                }
+              },
+              {
+                "id": "in:due",
+                "type": "halyard.input@1",
+                "label": "Due",
+                "props": {
+                  "input": "date",
+                  "name": "due"
+                }
+              },
+              {
+                "id": "side:hint",
+                "type": "halyard.entry@1",
+                "label": "New tasks start in To do."
+              }
+            ],
+            "markup": [
+              {
+                "id": "form:new",
+                "kind": "halyard.form@1",
+                "label": "New task",
+                "start": "in:title",
+                "end": "in:due"
+              },
+              {
+                "id": "side",
+                "kind": "halyard.section@1",
+                "label": "Create",
+                "start": "side:hint",
+                "end": "side:hint"
+              }
+            ],
+            "actions": [
+              {
+                "id": "add",
+                "kind": "submit",
+                "label": "Add task",
+                "weight": "main",
+                "scope": {
+                  "level": "markup",
+                  "target": "side"
+                },
+                "form": "form:new",
+                "submit": true
+              }
+            ]
+          }
+        },
+        "focus": "T-6",
+        "dismiss": true
+      },
+      "stack": [
+        {
+          "path": "/board"
+        }
+      ],
+      "after": {
+        "halyard": "2.1",
+        "path": "/board",
+        "title": "Board",
+        "position": "2",
+        "blocks": [
+          {
+            "id": "T-4",
+            "type": "halyard.entry@1",
+            "label": "Try magic move",
+            "match": "task:T-4",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "low"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-5",
+            "type": "halyard.entry@1",
+            "label": "Ship it",
+            "match": "task:T-5",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Dita"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                },
+                {
+                  "label": "Due",
+                  "value": "2027-01-15"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-6",
+            "type": "halyard.entry@1",
+            "label": "Résumé 796400419",
+            "match": "task:T-6",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-2",
+            "type": "halyard.entry@1",
+            "label": "Build the Swift client",
+            "match": "task:T-2",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Bo"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "label": "Due",
+                  "value": "2026-12-10"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-3",
+            "type": "halyard.entry@1",
+            "label": "Draw the board",
+            "match": "task:T-3",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Chen"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-1",
+            "type": "halyard.entry@1",
+            "label": "Write the spec",
+            "match": "task:T-1",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "To do",
+            "start": "T-4",
+            "end": "T-6"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "T-2",
+            "end": "T-3"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "T-1",
+            "end": "T-1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/task/{id}",
+            "prefetch": "visible"
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move to",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move",
+            "submit": true
+          },
+          {
+            "id": "owner",
+            "kind": "open",
+            "label": "Change owner",
+            "scope": {
+              "level": "field",
+              "field": "owner"
+            },
+            "to": "/task/{id}/owner",
+            "intent": "task",
+            "prefetch": "intent"
+          },
+          {
+            "id": "remove",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "scope": {
+              "level": "block"
+            },
+            "confirm": "Delete this task?",
+            "submit": true
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/board/new",
+            "intent": "task",
+            "prefetch": "intent"
+          }
+        ],
+        "classes": {
+          "task": {
+            "actions": [
+              "move",
+              "done",
+              "remove"
+            ],
+            "edit": [
+              "owner"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step": {
+        "action": "new",
+        "from": "/board",
+        "result": "navigate"
+      },
+      "before": {
+        "halyard": "2.1",
+        "path": "/board",
+        "title": "Board",
+        "position": "2",
+        "blocks": [
+          {
+            "id": "T-4",
+            "type": "halyard.entry@1",
+            "label": "Try magic move",
+            "match": "task:T-4",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "low"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-5",
+            "type": "halyard.entry@1",
+            "label": "Ship it",
+            "match": "task:T-5",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Dita"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                },
+                {
+                  "label": "Due",
+                  "value": "2027-01-15"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-6",
+            "type": "halyard.entry@1",
+            "label": "Résumé 796400419",
+            "match": "task:T-6",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-2",
+            "type": "halyard.entry@1",
+            "label": "Build the Swift client",
+            "match": "task:T-2",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Bo"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "label": "Due",
+                  "value": "2026-12-10"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-3",
+            "type": "halyard.entry@1",
+            "label": "Draw the board",
+            "match": "task:T-3",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Chen"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-1",
+            "type": "halyard.entry@1",
+            "label": "Write the spec",
+            "match": "task:T-1",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "To do",
+            "start": "T-4",
+            "end": "T-6"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "T-2",
+            "end": "T-3"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "T-1",
+            "end": "T-1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/task/{id}",
+            "prefetch": "visible"
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move to",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move",
+            "submit": true
+          },
+          {
+            "id": "owner",
+            "kind": "open",
+            "label": "Change owner",
+            "scope": {
+              "level": "field",
+              "field": "owner"
+            },
+            "to": "/task/{id}/owner",
+            "intent": "task",
+            "prefetch": "intent"
+          },
+          {
+            "id": "remove",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "scope": {
+              "level": "block"
+            },
+            "confirm": "Delete this task?",
+            "submit": true
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/board/new",
+            "intent": "task",
+            "prefetch": "intent"
+          }
+        ],
+        "classes": {
+          "task": {
+            "actions": [
+              "move",
+              "done",
+              "remove"
+            ],
+            "edit": [
+              "owner"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "stack": [
+        {
+          "path": "/board"
+        },
+        {
+          "path": "/board/new",
+          "intent": "task"
+        }
+      ],
+      "after": {
+        "halyard": "2.1",
+        "path": "/board/new",
+        "title": "New task",
+        "position": "2",
+        "blocks": [
+          {
+            "id": "in:title",
+            "type": "halyard.input@1",
+            "label": "Title",
+            "props": {
+              "help": "One line.",
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "in:priority",
+            "type": "halyard.input@1",
+            "label": "Priority",
+            "props": {
+              "choices": [
+                {
+                  "label": "low",
+                  "value": "low"
+                },
+                {
+                  "label": "normal",
+                  "value": "normal"
+                },
+                {
+                  "label": "high",
+                  "value": "high"
+                }
+              ],
+              "input": "choice",
+              "name": "priority",
+              "value": "normal"
+            }
+          },
+          {
+            "id": "in:due",
+            "type": "halyard.input@1",
+            "label": "Due",
+            "props": {
+              "input": "date",
+              "name": "due"
+            }
+          },
+          {
+            "id": "side:hint",
+            "type": "halyard.entry@1",
+            "label": "New tasks start in To do."
+          }
+        ],
+        "markup": [
+          {
+            "id": "form:new",
+            "kind": "halyard.form@1",
+            "label": "New task",
+            "start": "in:title",
+            "end": "in:due"
+          },
+          {
+            "id": "side",
+            "kind": "halyard.section@1",
+            "label": "Create",
+            "start": "side:hint",
+            "end": "side:hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "add",
+            "kind": "submit",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "form:new",
+            "submit": true
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "action": "add",
+        "subject": "form:new",
+        "values": {
+          "due": "",
+          "priority": "normal",
+          "title": "Résumé 4127891560"
+        },
+        "from": "/board/new",
+        "result": "stored",
+        "focus": "T-7"
+      },
+      "before": {
+        "halyard": "2.1",
+        "path": "/board/new",
+        "title": "New task",
+        "position": "2",
+        "blocks": [
+          {
+            "id": "in:title",
+            "type": "halyard.input@1",
+            "label": "Title",
+            "props": {
+              "help": "One line.",
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "in:priority",
+            "type": "halyard.input@1",
+            "label": "Priority",
+            "props": {
+              "choices": [
+                {
+                  "label": "low",
+                  "value": "low"
+                },
+                {
+                  "label": "normal",
+                  "value": "normal"
+                },
+                {
+                  "label": "high",
+                  "value": "high"
+                }
+              ],
+              "input": "choice",
+              "name": "priority",
+              "value": "normal"
+            }
+          },
+          {
+            "id": "in:due",
+            "type": "halyard.input@1",
+            "label": "Due",
+            "props": {
+              "input": "date",
+              "name": "due"
+            }
+          },
+          {
+            "id": "side:hint",
+            "type": "halyard.entry@1",
+            "label": "New tasks start in To do."
+          }
+        ],
+        "markup": [
+          {
+            "id": "form:new",
+            "kind": "halyard.form@1",
+            "label": "New task",
+            "start": "in:title",
+            "end": "in:due"
+          },
+          {
+            "id": "side",
+            "kind": "halyard.section@1",
+            "label": "Create",
+            "start": "side:hint",
+            "end": "side:hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "add",
+            "kind": "submit",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "form:new",
+            "submit": true
+          }
+        ]
+      },
+      "submit": {
+        "path": "/board/new",
+        "position": "2",
+        "action": "add",
+        "subject": "form:new",
+        "values": {
+          "due": "",
+          "priority": "normal",
+          "title": "Résumé 4127891560"
+        },
+        "stack": [
+          {
+            "path": "/board"
+          },
+          {
+            "path": "/board/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "outcome": {
+        "outcome": "stored",
+        "frame": {
+          "position": "3",
+          "page": {
+            "halyard": "2.1",
+            "path": "/board/new",
+            "title": "New task",
+            "position": "3",
+            "blocks": [
+              {
+                "id": "in:title",
+                "type": "halyard.input@1",
+                "label": "Title",
+                "props": {
+                  "help": "One line.",
+                  "name": "title",
+                  "required": true
+                }
+              },
+              {
+                "id": "in:priority",
+                "type": "halyard.input@1",
+                "label": "Priority",
+                "props": {
+                  "choices": [
+                    {
+                      "label": "low",
+                      "value": "low"
+                    },
+                    {
+                      "label": "normal",
+                      "value": "normal"
+                    },
+                    {
+                      "label": "high",
+                      "value": "high"
+                    }
+                  ],
+                  "input": "choice",
+                  "name": "priority",
+                  "value": "normal"
+                }
+              },
+              {
+                "id": "in:due",
+                "type": "halyard.input@1",
+                "label": "Due",
+                "props": {
+                  "input": "date",
+                  "name": "due"
+                }
+              },
+              {
+                "id": "side:hint",
+                "type": "halyard.entry@1",
+                "label": "New tasks start in To do."
+              }
+            ],
+            "markup": [
+              {
+                "id": "form:new",
+                "kind": "halyard.form@1",
+                "label": "New task",
+                "start": "in:title",
+                "end": "in:due"
+              },
+              {
+                "id": "side",
+                "kind": "halyard.section@1",
+                "label": "Create",
+                "start": "side:hint",
+                "end": "side:hint"
+              }
+            ],
+            "actions": [
+              {
+                "id": "add",
+                "kind": "submit",
+                "label": "Add task",
+                "weight": "main",
+                "scope": {
+                  "level": "markup",
+                  "target": "side"
+                },
+                "form": "form:new",
+                "submit": true
+              }
+            ]
+          }
+        },
+        "focus": "T-7",
+        "dismiss": true
+      },
+      "stack": [
+        {
+          "path": "/board"
+        }
+      ],
+      "after": {
+        "halyard": "2.1",
+        "path": "/board",
+        "title": "Board",
+        "position": "3",
+        "blocks": [
+          {
+            "id": "T-4",
+            "type": "halyard.entry@1",
+            "label": "Try magic move",
+            "match": "task:T-4",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "low"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-5",
+            "type": "halyard.entry@1",
+            "label": "Ship it",
+            "match": "task:T-5",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Dita"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                },
+                {
+                  "label": "Due",
+                  "value": "2027-01-15"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-6",
+            "type": "halyard.entry@1",
+            "label": "Résumé 796400419",
+            "match": "task:T-6",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-7",
+            "type": "halyard.entry@1",
+            "label": "Résumé 4127891560",
+            "match": "task:T-7",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": ""
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-2",
+            "type": "halyard.entry@1",
+            "label": "Build the Swift client",
+            "match": "task:T-2",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Bo"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "label": "Due",
+                  "value": "2026-12-10"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-3",
+            "type": "halyard.entry@1",
+            "label": "Draw the board",
+            "match": "task:T-3",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Chen"
+                },
+                {
+                  "label": "Priority",
+                  "value": "normal"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          },
+          {
+            "id": "T-1",
+            "type": "halyard.entry@1",
+            "label": "Write the spec",
+            "match": "task:T-1",
+            "props": {
+              "fields": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "task",
+            "v": {
+              "owner": "1",
+              "status": "1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "To do",
+            "start": "T-4",
+            "end": "T-7"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "T-2",
+            "end": "T-3"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "T-1",
+            "end": "T-1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/task/{id}",
+            "prefetch": "visible"
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move to",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move",
+            "submit": true
+          },
+          {
+            "id": "owner",
+            "kind": "open",
+            "label": "Change owner",
+            "scope": {
+              "level": "field",
+              "field": "owner"
+            },
+            "to": "/task/{id}/owner",
+            "intent": "task",
+            "prefetch": "intent"
+          },
+          {
+            "id": "remove",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "scope": {
+              "level": "block"
+            },
+            "confirm": "Delete this task?",
+            "submit": true
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "Add task",
+            "weight": "main",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/board/new",
+            "intent": "task",
+            "prefetch": "intent"
+          }
+        ],
+        "classes": {
+          "task": {
+            "actions": [
+              "move",
+              "done",
+              "remove"
+            ],
+            "edit": [
+              "owner"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

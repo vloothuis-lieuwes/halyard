@@ -454,7 +454,7 @@ export class ActionItem<P> {
     readonly subject: string,
     /** The field key of a field action. */
     readonly field: string | undefined,
-    private readonly client: ActionClient & { notice(text: string): void },
+    private readonly client: RunClient,
   ) {}
 
   /** The URL of a page path in this app's routing, or null when it has none. */
@@ -466,11 +466,25 @@ export class ActionItem<P> {
   notice(text: string): void {
     this.client.notice(text);
   }
+
+  /**
+   * Fetches path, a path under the server base, with the user's credentials
+   * and saves the answer as a file named name, or the name the server sends
+   * (spec 6.1.3). It is the only way a kind reaches the server. It rejects
+   * when the path breaks the path rules, the app has no file transport, or
+   * the fetch fails.
+   */
+  download(path: string, name?: string): Promise<void> {
+    return this.client.download(path, name);
+  }
 }
+
+/** @internal What the client gives the code of a vocabulary kind when it runs. */
+export type RunClient = ActionClient & { notice(text: string): void; download(path: string, name?: string): Promise<void> };
 
 /** @internal A registered vocabulary action kind. */
 interface LocalKind {
-  run(props: Props, subject: string, field: string | undefined, client: ActionClient & { notice(text: string): void }): void;
+  run(props: Props, subject: string, field: string | undefined, client: RunClient): void;
   offers(props: Props, client: ActionClient): boolean;
 }
 

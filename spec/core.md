@@ -509,7 +509,7 @@ The other members belong to kinds:
 | `open` | `to` (required), `intent`, `region`, `prefetch`, `form` | Opens `to` (10.1), or opens it in a region (10.2.3). With `form`, it is a query form (6.5.1). |
 | `submit` | `confirm`, `touches`, `optimistic`, `order`, `many`, `commit`, `form` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
-| a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
+| a vocabulary kind | `props`, as its manifest declares | Runs on the client (6.1.3). |
 
 | Member | Meaning |
 |---|---|
@@ -552,7 +552,8 @@ There are two families of kinds:
 - **Vocabulary kinds** are type names (2.1), such as
   `demo.permission@1`. A vocabulary declares them in its manifest
   (`manifest.md` 2.1). A client lists the ones it runs in its caps (18.2).
-  They run on the client only, and never reach the server.
+  They run on the client. They never send a submit; the only request
+  one may make is the file fetch of 6.1.3.
 
 Core words and type names cannot collide: a type name always has a `.`
 and an `@`.
@@ -600,14 +601,20 @@ the kind's code:
 - the decoded `props`;
 - the subject: the block, markup or mark id for a block, field, markup or
   mark action, or `Page.subject` for a page action;
-- for a field action, the field key.
+- for a field action, the field key;
+- a way to fetch one file: a GET of a path under the server base with
+  the user's credentials, as the client fetches any download (section
+  15). The client refuses a path that breaks the path rules of 10.1. The
+  kind saves the answer as a file and never opens it as a page, in a
+  browser window or in a web view. A client without downloads fails the
+  fetch.
 
-Nothing else. A kind that needs a value from the subject block reads it
+Nothing else. The file fetch is the only way a kind reaches the server. A kind that needs a value from the subject block reads it
 from the props the server sent, not from the page. The core fills no
 placeholders in a vocabulary kind's props.
 
 A manifest that declares a kind MUST say in its `doc` what the kind does
-and what data, if any, leaves the client.
+and what data, if any, leaves the client, including a file fetch.
 
 #### 6.1.4 Client rules for vocabulary kinds
 
@@ -2845,8 +2852,10 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
 - A server resolves a submit only against actions of kind `submit` (7.1),
   so a client cannot submit an action the page offers as navigation or as
   a client-local kind.
-- An action of a vocabulary kind runs on the client only, and only on the
-  user's activation of its own control (6.1.4). A server cannot start one
+- An action of a vocabulary kind runs on the client, and only on the
+  user's activation of its own control (6.1.4). Its only request is the
+  file fetch of 6.1.3, under the server base with the download rules
+  above; the server checks access on that fetch as on any. A server cannot start one
   from a frame, an outcome or a key binding. A client shows where data goes
   before it leaves the client, and what it wrote to the clipboard. A client
   MAY refuse any vocabulary kind.

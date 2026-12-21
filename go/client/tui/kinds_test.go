@@ -43,6 +43,9 @@ func kindRenderers(l *kindLog) *Renderers {
 		l.mu.Lock()
 		l.runs = append(l.runs, it.Props+"/"+it.Subject)
 		l.mu.Unlock()
+		if it.Props == "file" {
+			return it.Save("/files/a", "a.txt")
+		}
 		it.Notice("beeped\x1b]52;c;evil\a " + it.Props)
 		return nil
 	})
@@ -94,6 +97,26 @@ func TestActionKind(t *testing.T) {
 	r.Remove("kd.beep@1")
 	if r.Caps().Has("kd.beep@1") {
 		t.Fatal("removed kind is still in the caps")
+	}
+}
+
+// A kind may fetch one file through the client's download (spec 6.1.3):
+// the terminal asks where to save it, as for any download.
+func TestActionKindSaves(t *testing.T) {
+	setSettle(t, 0)
+	l := &kindLog{}
+	p := testPage("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{beepAction("file", "Get file", "file")}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, kindRenderers(l))
+	h.until("Alpha")
+	h.key("enter")
+	h.until("Get file")
+	h.key("enter")
+	h.until("Save as")
+	if got := l.got(); got != "file/a" {
+		t.Fatalf("ran %q", got)
 	}
 }
 

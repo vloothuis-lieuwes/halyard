@@ -283,6 +283,12 @@ On a disposable fixture, add `-write` to exercise submits. The
 fixture resets, shrinking, multiple actors, Go properties and the
 [Rela Sail Atlas example](go/explore/atlas_test.go).
 
+Use `-journey app.json` to capture full pages and submits for
+[portable replay](spec/journeys.md). From the repository root,
+`python3 tools/portable.py --journey app.json` compares the same walk
+in TypeScript, Swift, Elixir and the Go terminal client. Keep these files
+private. Use `-check-journey` to shrink failures of a native property.
+
 To promote a recorded interaction into a browser regression test, see
 [the Chromium journey](ts/lit/README.md#replay-a-journey-in-chromium).
 It takes a move from a walk, exercises it by dragging and by keyboard,

@@ -255,6 +255,11 @@ func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit)
 // not 0, answered with problem.
 func newHarnessStatus(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome, status int, problem *halyard.Problem) *harness {
 	t.Helper()
+	return routedHarness(t, page, func(string) *halyard.Page { return page }, onSubmit, status, problem)
+}
+
+func routedHarness(t *testing.T, page *halyard.Page, read func(string) *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome, status int, problem *halyard.Problem) *harness {
+	t.Helper()
 	var mu sync.Mutex
 	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -276,7 +281,7 @@ func newHarnessStatus(t *testing.T, page *halyard.Page, onSubmit func(*halyard.S
 				json.NewEncoder(w).Encode(problem)
 				return
 			}
-			json.NewEncoder(w).Encode(page)
+			json.NewEncoder(w).Encode(read(r.URL.Query().Get("path")))
 		case "/stream":
 			w.WriteHeader(http.StatusNoContent)
 		case "/submit":
@@ -375,7 +380,7 @@ func (h *harness) key(k string) {
 	case "pgup":
 		msg = tea.KeyPressMsg{Code: tea.KeyPgUp}
 	default:
-		msg = tea.KeyPressMsg{Code: rune(k[0]), Text: k}
+		msg = tea.KeyPressMsg{Code: []rune(k)[0], Text: k}
 	}
 	_, cmd := h.m.Update(msg)
 	h.run(cmd)

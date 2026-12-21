@@ -202,3 +202,22 @@ func TestWalkStrategy(t *testing.T) {
 		}
 	}
 }
+
+func TestJourneyCLI(t *testing.T) {
+	dir := t.TempDir()
+	checker := filepath.Join(dir, "check")
+	if err := os.WriteFile(checker, []byte("#!/bin/sh\ngrep -q events || exit 2\necho '\"property\"'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "journey.json")
+	var out bytes.Buffer
+	t.Setenv("HALYARD_TOKENS", "fixture-secret")
+	args := []string{"explore", "-path", fixtureCounter + "/native", "-steps", "3", "-write", "-journey", path, "-check-journey", checker, "-trace", filepath.Join(dir, "trace.json"), fixtureServer(t, nil)}
+	if run(args, &out, &out) != 1 || !strings.Contains(out.String(), "journey property property failed") {
+		t.Fatal(out.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || bytes.Contains(data, []byte("fixture-secret")) || !bytes.Contains(data, []byte(`"events"`)) {
+		t.Fatal(err, string(data))
+	}
+}
