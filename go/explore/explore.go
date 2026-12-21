@@ -13,7 +13,6 @@ import (
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
-	"github.com/vloothuis-lieuwes/halyard/go/client/journey"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
@@ -79,8 +78,26 @@ type Event struct {
 	Client        session.Client
 }
 
-// Step identifies an offered action or a client operation.
-type Step = journey.Step
+// Step identifies an offered action or a client operation (back, menu, refresh, stream).
+// Actor is zero based. Change names the one input of an autosave.
+type Step struct {
+	Actor    int            `json:"actor,omitempty"`
+	Op       string         `json:"op,omitempty"`
+	Action   string         `json:"action,omitempty"`
+	Subject  string         `json:"subject,omitempty"`
+	Subjects []string       `json:"subjects,omitempty"`
+	Target   string         `json:"target,omitempty"`
+	Field    string         `json:"field,omitempty"`
+	Change   string         `json:"change,omitempty"`
+	Lookup   string         `json:"lookup,omitempty"` // stop at a failed relation lookup
+	Values   h.SubmitValues `json:"values,omitempty"`
+	// Recorded observations guard replay and rebind generated identities.
+	From   string `json:"from,omitempty"`
+	Result string `json:"result,omitempty"`
+	Focus  string `json:"focus,omitempty"`
+	Choice string `json:"choice,omitempty"`
+	To     string `json:"to,omitempty"`
+}
 
 type Trace struct {
 	Seed  uint64 `json:"seed"`
@@ -326,7 +343,7 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			}
 			return r.report, fmt.Errorf("step %d on %s (%s%s): %w", i+1, p.Path, s.Op, s.Action, err)
 		}
-		s.Observe(out)
+		s.observe(out)
 		// Release the route once the target has been exercised. Continuing to
 		// steer back can trap the walk in a loop around an already-hit goal.
 		if r.Guide.Action != "" && s.Action == r.Guide.Action && (r.Guide.Path == "" || p.Path == r.Guide.Path) ||

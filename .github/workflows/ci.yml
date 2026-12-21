@@ -76,6 +76,7 @@ jobs:
           cache: false
       - run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
+      - run: go test -race ../../../tools/portable_test.go
       - run: go vet ./...
       - run: go test -race ./...
         env:

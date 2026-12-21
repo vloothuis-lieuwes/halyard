@@ -20,6 +20,7 @@ def compare(path, demo=None):
     if demo:
         env["HALYARD_JOURNEY"] = str(demo.resolve(strict=True))
     run("go/client/tui", env, "go", "test", "-count=1", "-run", "^TestPortable", ".")
+    run("go/client/tui", env, "go", "test", "-count=1", "../../../tools/portable_test.go")
     run("ts", env, "npx", "--no-install", "vitest", "run", "test/journey.test.ts")
     run("elixir", env, "mix", "test", "test/journey_test.exs")
     run(".", env, "swift", "test", "--filter", "portable")

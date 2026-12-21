@@ -62,13 +62,13 @@ external effects disabled before passing `-write`.
 python3 tools/portable.py --journey app.json
 ```
 
-The generic runner checks the supplied transcript in the terminal renderer,
+The generic runner checks baseline vocabulary transcripts in the terminal renderer,
 TypeScript and Swift sessions and Elixir protocol implementation. The
 Chromium and hosted SwiftUI control tests have app-specific selectors for
 the demo. Add equivalent control tests for custom renderers. The demo tests
 exercise keyboard form submission, accessibility roles, text input focus,
 dismissal and visibility of the saved title. See the [Playwright
-test](../ts/lit/journeys/portable.spec.ts), [terminal test](../go/client/tui/journey_test.go)
+test](../ts/lit/journeys/portable.spec.ts), [terminal keyboard test](../go/client/tui/journey_test.go), [session rendering test](../tools/portable_test.go)
 and [SwiftUI test](../swift/Tests/HalyardTests/PageContextTests.swift).
 Elixir has no graphical client.
 
@@ -109,14 +109,17 @@ end)
 ```
 
 ```go
-err := tui.ReplayJourney(ctx, transcript, nil, 100, 30,
-    func(e journey.Interaction, screen, selected string) error {
-        if e.Step.Action == "add" && e.Step.Result == "stored" &&
-            !strings.Contains(screen, e.Submit.Values["title"].(string)) {
-            return errors.New("created title is missing")
-        }
-        return nil
-    })
+err := transcript.Replay(ctx, func(e explore.Interaction, sess *session.Session) error {
+    screen, _, err := tui.RenderSession(ctx, sess, nil, 100, 30)
+    if err != nil {
+        return err
+    }
+    if e.Step.Action == "add" && e.Step.Result == "stored" &&
+        !strings.Contains(screen, e.Submit.Values["title"].(string)) {
+        return errors.New("created title is missing")
+    }
+    return nil
+})
 ```
 
 See the [Go guide](../go/explore/README.md) for generation, reset and shrinking.

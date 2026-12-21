@@ -44,7 +44,7 @@ func (r Relation) pairs(t Trace) iter.Seq[Pair] {
 			case "refresh":
 				p.Variant = prefix.Insert(i, Step{Actor: s.Actor, Op: "refresh"})
 			case "repeat":
-				p.Variant = prefix.Insert(i+1, repeat(s))
+				p.Variant = prefix.Insert(i+1, s.repeat())
 			case "undo":
 				// A refresh gives even an empty prefix an observable control.
 				p.Control = Trace{Seed: t.Seed, Steps: t.Steps[:i:i]}.Insert(i, Step{Actor: s.Actor, Op: "refresh"})

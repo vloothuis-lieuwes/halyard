@@ -2,15 +2,12 @@ package tui
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	h "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/client/journey"
 )
 
 func TestPortableJourney(t *testing.T) {
@@ -22,23 +19,24 @@ func TestPortableJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var j journey.Journey
+	var j struct {
+		Version int
+		Events  []struct {
+			Step struct {
+				Action string
+				Values h.SubmitValues
+			}
+			Before, After *h.Page
+			Submit        *h.Submit
+			Outcome       *h.Outcome
+			Stack         []h.Screen
+		}
+	}
 	if err = json.Unmarshal(data, &j); err != nil {
 		t.Fatal(err)
 	}
 	if j.Version != 1 || len(j.Events) != 4 {
 		t.Fatal("expected two creates")
-	}
-	if err := ReplayJourney(t.Context(), j, nil, 100, 30, func(e journey.Interaction, screen, selected string) error {
-		if e.Submit != nil && !strings.Contains(plain(screen), e.Submit.Values["title"].(string)) {
-			return errors.New("created title not visible")
-		}
-		if selected == "" {
-			return errors.New("no selection")
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
 	}
 	// The harness serializes reads and writes to the fixture under its server lock.
 	board := j.Events[0].Before
@@ -93,44 +91,5 @@ func TestPortableJourney(t *testing.T) {
 		if !slices.Equal(ui.m.screens(), e.Stack) {
 			t.Fatalf("stack %v", ui.m.screens())
 		}
-	}
-}
-
-func TestPortableRefusal(t *testing.T) {
-	data, err := os.ReadFile("../../../spec/client-refusal.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var j journey.Journey
-	if err = json.Unmarshal(data, &j); err != nil {
-		t.Fatal(err)
-	}
-	var labels []string
-	if err = ReplayJourney(t.Context(), j, nil, 80, 24, func(e journey.Interaction, screen, selected string) error {
-		labels = append(labels, e.After.Blocks[0].Label)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(labels, []string{"Alpha", "Alpha saved", "Alpha corrected"}) {
-		t.Fatal(labels)
-	}
-}
-
-func TestPortableApp(t *testing.T) {
-	path := os.Getenv("HALYARD_APP_JOURNEY")
-	if path == "" {
-		t.Skip("set HALYARD_APP_JOURNEY to an app transcript")
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var j journey.Journey
-	if err = json.Unmarshal(data, &j); err != nil {
-		t.Fatal(err)
-	}
-	if err = ReplayJourney(t.Context(), j, nil, 100, 30, func(journey.Interaction, string, string) error { return nil }); err != nil {
-		t.Fatal(err)
 	}
 }
