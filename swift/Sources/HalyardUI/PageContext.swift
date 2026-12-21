@@ -272,7 +272,24 @@ public final class PageContext {
     }
     /// The markup actions of id, a form's autosave action left out (spec 6.5.4).
     func markupActions(_ id: ID) -> [Action] {
-        offering.map { r in r.markupActions(id).filter { !isAutosave($0, r) } } ?? []
+        offering.map { r in r.markupActions(id).filter { !isAutosave($0, r) && !formActionHidden($0) } } ?? []
+    }
+
+    /// Whether a local rule hides form action a for the current draft. A
+    /// form with a problem on one of its values shows all its actions.
+    func formActionHidden(_ a: Action) -> Bool {
+        guard let present = renderers.formActionPresentation, let form = a.formID, let r = resolver else { return false }
+        let actions = r.formActions(form)
+        guard actions.allSatisfy({ $0.kind == "submit" }), autosaveAction(form) == nil, let fields = r.form(form) else { return false }
+        let names = Set(fields.map { "/values/" + $0.name })
+        if session.problems.contains(where: { $0.path.map(names.contains) == true }) { return false }
+        for action in actions {
+            guard let props = action.props else { continue }
+            var draft: [String: JSONValue] = [:]
+            for field in fields { draft[field.name] = typed[field.id] ?? field.initial }
+            if let hidden = present(props, draft) { return hidden.contains(a.id.string) }
+        }
+        return false
     }
 
     /// Whether a is the autosave action of the form it names (spec 6.5.4).
@@ -556,7 +573,7 @@ public final class PageContext {
     /// Runs the form's Enter action: its one action of weight `main`, else
     /// its only action, as Enter in a one-line input does (spec 6.5).
     func submitMain(_ form: ID) {
-        if let a = offering?.enterAction(form) { perform(a) }
+        if let a = offering?.enterAction(form), !formActionHidden(a) { perform(a) }
     }
 
     /// Tracks the focus of input id; leaving it keeps it in an autosave form (spec 6.5.4).
@@ -623,7 +640,7 @@ public final class PageContext {
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
         values: [String: JSONValue] = [:], confirmed: Bool = false)
     {
-        guard let resolver = offering else { return }
+        guard let resolver = offering, !formActionHidden(action) else { return }
         // A form action's subject is its form, wherever it is drawn (spec 6.5).
         let subject = action.formID ?? subject ?? resolver.page.subject ?? ""
         if action.isQueryForm {

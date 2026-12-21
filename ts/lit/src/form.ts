@@ -136,7 +136,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   // Example text inside the empty input; never a value (spec 6.5). A read-only input shows none.
   const hint = p.placeholder && !readonly ? p.placeholder : nothing;
   // A read-only input keeps the core display, except an app type: its raw value is the control's to show (spec 6.5).
-  const custom = readonly && !appInputType(p.input) ? undefined : ctx.renderers.inputFor(p);
+  const custom = readonly && !appInputType(p.input) ? undefined : ctx.renderers.inputFor(p, b);
   if (custom) return customControl(ctx, b, p, id, value, readonly, form, custom);
   switch (p.input) {
     case "longtext": {
@@ -277,7 +277,9 @@ function suggester(ctx: PageContext, id: string): Suggester {
 function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, readonly: boolean, form: string | null, render: InputRenderer): TemplateResult {
   let wrapper: Element | undefined;
   const multi = p.input === "multichoice";
-  const text = typeof value === "string" ? value : "";
+  const bool = p.input === "boolean";
+  // A boolean control sees and sets `true` or `false`; the draft stays a boolean.
+  const text = bool ? String(value === true) : typeof value === "string" ? value : "";
   const values: readonly string[] = multi && Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
   // Text-like controls may set the draft with a one-line <input>; a date or multichoice control calls set itself.
   const textLike = p.input === "text" || p.input === "longtext" || appInputType(p.input);
@@ -306,9 +308,10 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
     readonly,
     set: (v) => {
       if (readonly || multi || typeof v !== "string") return;
+      if (bool && v !== "true" && v !== "false") return;
       // Loading or reformatting the shown text is not an edit.
       if (!ctx.typed.has(b.id) && v === text) return;
-      ctx.setTyped(b.id, v);
+      ctx.setTyped(b.id, bool ? v === "true" : v);
       changed();
     },
     setValues: (v) => {
@@ -359,12 +362,14 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
   const text = html`${b.label ? t(b.label) : html`<span class="hy-visually-hidden">${msg("field")}</span>`}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
   // A multichoice may be a group, which a <label for> cannot name: the core group takes the label's id, a registered control aria-labelledby.
-  const custom = p.input === "multichoice" && !readonly && !!ctx.renderers.inputFor(p);
+  const custom = p.input === "multichoice" && !readonly && !!ctx.renderers.inputFor(p, b);
+  // A registered boolean control, such as a toggle button, shows the label itself; the label stays its accessible name.
+  const ownLabel = p.input === "boolean" && !readonly && !!ctx.renderers.inputFor(p, b);
   // The form's label says the same above it (spec 6.5); it stays the input's accessible name.
   const same = !!form && !!b.label && !(p.required && !readonly) && b.label.trim() === ctx.session.page?.markup?.find((m) => m.id === form)?.label?.trim();
   const label =
     p.input !== "multichoice"
-      ? html`<label id=${`${id}-label`} class=${same ? "hy-visually-hidden" : nothing} for=${id}>${text}</label>`
+      ? html`<label id=${`${id}-label`} class=${same || ownLabel ? "hy-visually-hidden" : nothing} for=${id}>${text}</label>`
       : html`<span class="hy-input-label ${same ? "hy-visually-hidden" : ""}" id=${custom ? `${id}-label` : id}>${text}</span>`;
   const c = control(ctx, b, p, id, value, readonly, form);
   const st = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id) : null;
@@ -401,7 +406,8 @@ export function formActions(ctx: PageContext, id: string): Action[] {
  * actions that name it (spec 6.5). Other markup actions go in its header.
  */
 export function drawnFormActions(ctx: PageContext, id: string): Action[] {
-  return ctx.markupActions(id).filter((a) => actionForm(a) === id);
+  // A local rule may hide a form action while the draft does not need it.
+  return ctx.markupActions(id).filter((a) => actionForm(a) === id && !ctx.formActionHidden(a));
 }
 
 /** The input block id a form event came from, or null. */
@@ -441,7 +447,10 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
   const st = ctx.formState(m.id);
   const query = liveQuery(ctx, m.id, formActions(ctx, m.id));
   const auto = ctx.resolver?.autosaveAction(m.id) ?? null;
-  const enter = (): Action | null => ctx.resolver?.enterAction(m.id) ?? null;
+  const enter = (): Action | null => {
+    const a = ctx.resolver?.enterAction(m.id) ?? null;
+    return a && !ctx.formActionHidden(a) ? a : null;
+  };
   const run = (a: Action, form: HTMLFormElement): void => ctx.performForm(a, m.id, form);
   const keep = (e: Event): void => {
     const id = inputOf(e);

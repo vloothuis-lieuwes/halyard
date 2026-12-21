@@ -410,3 +410,21 @@ import AppKit
     let journey = try JSONDecoder().decode(Journey.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
     try await journey.replay { _ in }
 }
+
+@MainActor @Test func aFormActionPresentationHidesAFormAction() async throws {
+    var p = board()
+    p.actions?.removeAll { $0.id == "search" }
+    if let i = p.actions?.firstIndex(where: { $0.id == "save" }) { p.actions?[i].props = ["test.hide": .bool(true)] }
+    let client = StubClient(p)
+    let session = PageSession(client: client, path: "/board")
+    try await session.load()
+    var r = Renderers()
+    r.formActionPresentation = { _, draft in draft["q"] == .string("show") ? [] : ["save"] }
+    let c = PageContext(session: session, renderers: r) { _, _ in }
+    #expect(!c.markupActions("find").contains { $0.id == "save" })
+    c.setTyped("in:q", .string("bug"))
+    c.submitMain("find")
+    #expect(await client.submits.isEmpty)
+    c.setTyped("in:q", .string("show"))
+    #expect(c.markupActions("find").contains { $0.id == "save" })
+}

@@ -52,3 +52,30 @@ func TestStructuredLongtextEditsDraft(t *testing.T) {
 		t.Fatal("lost the edit")
 	}
 }
+
+func TestFormActionPresentationHidesAction(t *testing.T) {
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/test", Title: "Test", Position: "1",
+		Blocks:  []halyard.Block{inputBlock("a", "Comment on this", halyard.Props{"name": "open", "input": "boolean"}), inputBlock("b", "Comment", halyard.Props{"name": "text", "input": "longtext"})},
+		Markup:  []halyard.Markup{{ID: "form", Kind: baseline.TypeFormV1, Label: "Form", Start: "a", End: "b"}},
+		Actions: []halyard.Action{{ID: "post", Label: "Post", Kind: halyard.KindSubmit, Weight: "main", Form: "form", Scope: formScope("form"), Props: halyard.Props{"test.open": true}}}}
+	h := newHarness(t, p, nil)
+	h.m.r.FormActionPresentation = func(_ halyard.Props, draft map[string]any) map[string]bool {
+		return map[string]bool{"post": draft["open"] != true}
+	}
+	h.untilStatic()
+	pv := h.m.top()
+	post := &pv.snap.Page.Actions[0]
+	if !pv.actionHidden(post) || pv.enterAction("form") != nil {
+		t.Fatal("post is offered while the toggle is off")
+	}
+	for i, r := range pv.rows {
+		if r.action != nil && r.action.ID == "post" && (pv.isStop(r) || h.m.drawRow(pv, i, 80, 10) != nil) {
+			t.Fatal("post row is drawn or focusable")
+		}
+	}
+	f := h.m.pageForm(pv, "form", 0)
+	f.update(h.m, tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if pv.actionHidden(post) || pv.enterAction("form") == nil {
+		t.Fatal("post stays hidden after the toggle")
+	}
+}

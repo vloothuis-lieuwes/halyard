@@ -17,7 +17,7 @@ import (
 func (pv *pageView) isStop(r row) bool {
 	switch {
 	case r.action != nil:
-		return true
+		return !pv.actionHidden(r.action)
 	case r.link != nil:
 		return r.ctl != nil
 	case r.block != nil:
