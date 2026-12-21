@@ -174,7 +174,10 @@ type pageView struct {
 	// lens, so no input is hidden.
 	fields    map[string]*field
 	inputForm map[string]string
-	hasInputs bool
+	// hiddenActions are form action ids a local presentation hides for the
+	// current draft (Renderers.FormActionPresentation).
+	hiddenActions map[string]bool
+	hasInputs     bool
 	// claimed holds the forms the page's lens draws, set when it claims
 	// every form with an input (spec 6.5).
 	claimed map[string]bool
@@ -1907,6 +1910,9 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		if fd := pv.fields[r.block.ID]; fd != nil && fd.hidden {
 			return nil
 		}
+	}
+	if r.action != nil && pv.actionHidden(r.action) {
+		return nil
 	}
 	ind := strings.Repeat("  ", r.depth)
 	w := max(10, width-len(ind)-2)

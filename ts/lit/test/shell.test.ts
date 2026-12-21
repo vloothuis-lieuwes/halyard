@@ -1416,6 +1416,69 @@ describe("<halyard-app> shell", () => {
     expect(server.submits[0]?.values).toEqual({ kind: "basic", note: "kept" });
   });
 
+  function composerForm() {
+    const f = form("Comment", [
+      { label: "Add a comment", props: { name: "open", input: "boolean", value: "false" } },
+      { label: "Comment", props: { name: "text", input: "longtext" } },
+    ], [{ id: "post", label: "Post", weight: "main", props: { "example.form": true } }]);
+    f.blocks[0]!.decor = [{ name: "x.toggle@1" }];
+    server.pages["/c"] = page("/c", f);
+    history.replaceState(null, "", "/c");
+  }
+
+  const composer = () => {
+    const ok = <P,>(p: P) => ({ value: p, problems: [], ok: true as const });
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", decorations: { "toggle@1": { appliesTo: ["halyard.input@1"] } } });
+    r.decoration("x.toggle@1", ok, (v) => v);
+    r.input("boolean", (c) => html`<button type="button" id=${c.id} class="x-toggle" aria-pressed=${c.value} @click=${() => c.set(c.value === "true" ? "false" : "true")}>${c.label}</button>`, { decor: "x.toggle@1" });
+    r.formPresentation("example.form", (_c, values) => new Map([["text", values.get("open") === true ? "required" : "hidden"]]));
+    r.formActionPresentation("example.form", (_c, values) => new Set(values.get("open") === true ? [] : ["post"]));
+    return r;
+  };
+
+  it("draws a decorated boolean with a registered control and hides a form action by a local rule", async () => {
+    composerForm();
+    await mount((a) => (a.renderers = composer()));
+    const toggle = app.querySelector<HTMLButtonElement>("button.x-toggle")!;
+    expect(toggle.textContent).toBe("Add a comment");
+    expect(app.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(app.querySelectorAll("form.hy-form > .hy-buttons > button")).toHaveLength(0);
+    expect(field("text").closest("[hidden]")).not.toBeNull();
+    toggle.click();
+    await settle(app);
+    expect(app.querySelector("button.x-toggle")!.getAttribute("aria-pressed")).toBe("true");
+    expect(field("text").closest("[hidden]")).toBeNull();
+    type(field("text"), "Looks good");
+    formButton(app, "Post").click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "post", values: { open: true, text: "Looks good" } });
+  });
+
+  it("keeps a boolean without the decoration a checkbox, and every action without the rule", async () => {
+    composerForm();
+    server.pages["/c"]!.blocks[0]!.decor = [];
+    await mount((a) => (a.renderers = composer().formActionPresentation("example.other", () => new Set(["post"]))));
+    expect(app.querySelector('input[type="checkbox"]')).not.toBeNull();
+    composerForm();
+    await mount();
+    expect(app.querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(formButton(app, "Post")).toBeTruthy();
+    expect(field("text").closest("[hidden]")).toBeNull();
+  });
+
+  it("shows every form action when its presentation fails", async () => {
+    composerForm();
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await mount((a) => (a.renderers = new Renderers().formActionPresentation("example.form", () => { throw new Error("bad"); })));
+    expect(formButton(app, "Post")).toBeTruthy();
+    expect(warning).toHaveBeenCalledWith("halyard: form action presentation failed, showing every action");
+  });
+
+  it("refuses to register a decorated control for a type other than boolean", () => {
+    expect(() => new Renderers().input("text", () => html``, { decor: "x.toggle@1" })).toThrow();
+    expect(() => new Renderers().input("boolean", () => html``)).toThrow();
+  });
+
   it("offers the blocks of a relation source and sends the chosen id", async () => {
     server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "halyard.entry@1", label: "Ann" }] });
     server.pages["/p"] = page("/p", form("Assign", [{ label: "Who", props: { name: "who", input: "relation", source: "/people" } }], [{ id: "assign", label: "Assign" }]));

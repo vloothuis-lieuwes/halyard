@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
@@ -26,11 +27,18 @@ type FormatEditor struct {
 // present updates hints in place. Keep hidden drafts for a later reveal.
 // The server still decides which values to accept.
 func (pv *pageView) present(fid string) {
-	if pv.rs == nil || pv.rs.FormPresentation == nil || pv.res == nil {
+	if pv.rs == nil || pv.res == nil {
 		return
 	}
 	actions := pv.res.FormActions(fid)
+	for _, a := range actions {
+		delete(pv.hiddenActions, a.ID)
+	}
 	if pv.isAutosave(fid) || slices.ContainsFunc(actions, func(a *halyard.Action) bool { return a.Kind != halyard.KindSubmit }) {
+		return
+	}
+	pv.presentActions(fid, actions)
+	if pv.rs.FormPresentation == nil {
 		return
 	}
 	for _, a := range actions {
@@ -59,9 +67,57 @@ func (pv *pageView) present(fid string) {
 	}
 }
 
+// presentActions hides the form actions the first action carrying a hint
+// names for the current draft. A failing rule hides nothing.
+func (pv *pageView) presentActions(fid string, actions []*halyard.Action) {
+	if pv.rs.FormActionPresentation == nil {
+		return
+	}
+	for _, a := range actions {
+		if len(a.Props) == 0 {
+			continue
+		}
+		values := map[string]any{}
+		for _, fd := range pv.formFields(fid) {
+			v, problem := fd.value(true)
+			if problem != "" && fd.in.Type == "number" {
+				v = fd.text.Value()
+			}
+			values[fd.in.Name] = v
+		}
+		hidden := pv.rs.FormActionPresentation(a.Props, values)
+		if hidden == nil {
+			continue
+		}
+		if pv.hiddenActions == nil {
+			pv.hiddenActions = map[string]bool{}
+		}
+		for _, b := range actions {
+			if hidden[b.ID] {
+				pv.hiddenActions[b.ID] = true
+			}
+		}
+		return
+	}
+}
+
+// actionHidden reports whether a local rule hides form action a. A form
+// that shows a problem shows all its actions, so the user can resend.
+func (pv *pageView) actionHidden(a *halyard.Action) bool {
+	if a == nil || !pv.hiddenActions[a.ID] {
+		return false
+	}
+	for _, fd := range pv.formFields(action.FormOf(a)) {
+		if fd.err != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func (f *form) refreshPresentation() {
 	pv := f.page
-	if pv == nil || pv.rs == nil || pv.rs.FormPresentation == nil || len(f.fields) == 0 || f.autosave() {
+	if pv == nil || pv.rs == nil || (pv.rs.FormPresentation == nil && pv.rs.FormActionPresentation == nil) || len(f.fields) == 0 || f.autosave() {
 		return
 	}
 	focused := f.fields[f.focus]
