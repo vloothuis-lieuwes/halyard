@@ -618,7 +618,14 @@ public final class PageContext {
         if let kind = action.kind, let local = renderers.actions[kind] {
             // Runs on this client only, and not just after it appeared or changed (spec 6.1.4).
             guard resolver.runs(action), settled.ready(action.id, now: now()) else { return }
-            local.run(action.props ?? [:], subject, field ?? action.scope.field, strings) { [weak self] in self?.note = Note(text: $0) }
+            let env = KindEnv(
+                strings: strings,
+                show: { [weak self] in self?.note = Note(text: $0) },
+                fetch: { [weak self] path in
+                    guard let self else { throw URLError(.cancelled) }
+                    return try await self.download(path)
+                })
+            local.run(action.props ?? [:], subject, field ?? action.scope.field, env)
             return
         }
         guard action.kind == "submit" else { return }

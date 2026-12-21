@@ -11,18 +11,35 @@ public struct ActionItem<P> {
     /// The field key of a field action.
     public let field: ID?
     let show: (String) -> Void
+    let fetch: @MainActor (String) async throws -> (data: Data, name: String?)
     /// The client's own texts (spec 10), for the language.
     public let strings: UIStrings
 
     /// Tells the user what happened, such as what was copied: a short note
     /// over the page, also announced. Text is shown verbatim.
     public func notice(_ text: String) { show(text) }
+
+    /// Fetches path, a path under the server base, with the user's
+    /// credentials (spec 6.1.3): the file's bytes and the name the server
+    /// sends. It is the only way a kind reaches the server. The kind saves
+    /// the file; it never opens it as a page. Paths that break the path
+    /// rules of spec 10.1 fail, and so does a client without files.
+    public func download(_ path: String) async throws -> (data: Data, name: String?) {
+        try await fetch(path)
+    }
+}
+
+/// What the client gives the code of a vocabulary kind when it runs.
+struct KindEnv {
+    let strings: UIStrings
+    let show: (String) -> Void
+    let fetch: @MainActor (String) async throws -> (data: Data, name: String?)
 }
 
 /// A registered vocabulary action kind.
 struct LocalKind {
     let offers: (Props) -> Bool
-    let run: @MainActor (Props, ID, ID?, UIStrings, @escaping (String) -> Void) -> Void
+    let run: @MainActor (Props, ID, ID?, KindEnv) -> Void
 }
 
 extension Renderers {
@@ -39,9 +56,9 @@ extension Renderers {
         precondition(catalog.kind(P.typeName) == .action, "halyard: \(P.typeName) is not an action kind of a registered vocabulary")
         actions[P.typeName] = LocalKind(
             offers: { P.decode($0).map(offers) ?? false },
-            run: { props, subject, field, strings, show in
+            run: { props, subject, field, env in
                 guard let p = P.decode(props) else { return }
-                run(ActionItem(props: p, subject: subject, field: field, show: show, strings: strings))
+                run(ActionItem(props: p, subject: subject, field: field, show: env.show, fetch: env.fetch, strings: env.strings))
             })
     }
 
