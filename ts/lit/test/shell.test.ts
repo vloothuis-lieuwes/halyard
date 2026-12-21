@@ -7,6 +7,9 @@ import type { HyRelationElement } from "../src/controls.js";
 import { Renderers, type FileTransport } from "../src/index.js";
 import { MAX_FINDINGS } from "../src/inspect.js";
 import { problemCount } from "../src/panel.js";
+import type { PageContext } from "../src/context.js";
+import { keyActions } from "../src/keys.js";
+import { hostFor } from "../src/views.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", menu: "/_menu" };
 
@@ -1452,6 +1455,45 @@ describe("<halyard-app> shell", () => {
     formButton(app, "Post").click();
     await settle(app);
     expect(server.submits[0]).toMatchObject({ action: "post", values: { open: true, text: "Looks good" } });
+  });
+
+  it("hides a page-scoped form action, its key and host.submit until the rule shows it", async () => {
+    composerForm();
+    const post = server.pages["/c"]!.actions![0]!;
+    post.scope = { level: "page" };
+    post.key = "x";
+    await mount((a) => (a.renderers = composer()));
+    const screens = (app as unknown as { screens: Map<string, { ctx: PageContext }> }).screens;
+    const ctx = [...screens.values()][0]!.ctx;
+    const shown = () => [...app.querySelectorAll("button")].some((b) => b.textContent?.trim().startsWith("Post"));
+    const act = ctx.resolver!.pageActions()[0]!;
+    const host = hostFor(ctx);
+    expect(shown()).toBe(false);
+    expect(host.formActionHidden!(act)).toBe(true);
+    expect(keyActions(ctx)).toEqual([]);
+    expect(await host.submit(act, { subject: "f", values: {} })).toBeNull();
+    ctx.perform(act, "f");
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    app.querySelector<HTMLButtonElement>("button.x-toggle")!.click();
+    await settle(app);
+    expect(shown()).toBe(true);
+    expect(keyActions(ctx)).toHaveLength(1);
+  });
+
+  it("shows a form action again after the server refuses a value", async () => {
+    composerForm();
+    server.answer = async () => ({ outcome: "refused", refused: [{ code: "invalid", path: "/values/text" }] });
+    await mount((a) => (a.renderers = composer()));
+    app.querySelector<HTMLButtonElement>("button.x-toggle")!.click();
+    await settle(app);
+    type(field("text"), "No");
+    formButton(app, "Post").click();
+    await settle(app);
+    app.querySelector<HTMLButtonElement>("button.x-toggle")!.click();
+    await settle(app);
+    expect(app.querySelector("button.x-toggle")!.getAttribute("aria-pressed")).toBe("false");
+    expect(formButton(app, "Post")).toBeTruthy();
   });
 
   it("keeps a boolean without the decoration a checkbox, and every action without the rule", async () => {

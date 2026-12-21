@@ -312,13 +312,13 @@ export class PageContext {
   }
 
   pageActions(): Action[] {
-    return (this.resolver?.pageActions() ?? []).filter((a) => !this.isAutosave(a));
+    return (this.resolver?.pageActions() ?? []).filter((a) => !this.isAutosave(a) && !this.formActionHidden(a));
   }
   blockActions(id: string): Action[] {
-    return this.resolver?.blockActions(id) ?? [];
+    return (this.resolver?.blockActions(id) ?? []).filter((a) => !this.formActionHidden(a));
   }
   markupActions(id: string): Action[] {
-    return (this.resolver?.markupActions(id) ?? []).filter((a) => !this.isAutosave(a));
+    return (this.resolver?.markupActions(id) ?? []).filter((a) => !this.isAutosave(a) && !this.formActionHidden(a));
   }
 
   /** Whether a is the autosave action of its form, which draws no control wherever its scope places it (spec 6.5.4). */
@@ -431,6 +431,7 @@ export class PageContext {
    * composers, quick add, inline edits and ticks.
    */
   submit(action: Action, perf: Performance): Promise<Outcome | null> {
+    if (this.formActionHidden(action)) return Promise.resolve(null);
     if (!action.confirm) return this.send(action, perf);
     return new Promise((resolve) => {
       this.askConfirm(
@@ -605,10 +606,11 @@ export class PageContext {
    * while its form shows a refusal, so the user can correct and resend.
    */
   formActionHidden(a: Action): boolean {
-    if (!this.renderers.actionPresentations.size || !a.form) return false;
-    const st = this.forms.get(a.form);
+    const form = actionForm(a);
+    if (!this.renderers.actionPresentations.size || !form) return false;
+    const st = this.forms.get(form);
     if (st?.refused?.size || st?.busy) return false;
-    return this.advice(a.form)?.actions.has(a.id) ?? false;
+    return this.advice(form)?.actions.has(a.id) ?? false;
   }
 
   /** Records what the user typed in input block id, and marks its form as having unsaved edits. */

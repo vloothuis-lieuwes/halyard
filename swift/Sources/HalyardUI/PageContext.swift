@@ -246,14 +246,16 @@ public final class PageContext {
 
     /// The page actions, a form's autosave action left out: it has no
     /// control (spec 6.5.4).
-    var pageActions: [Action] { offering.map { r in r.pageActions().filter { !isAutosave($0, r) } } ?? [] }
+    var pageActions: [Action] { offering.map { r in r.pageActions().filter { !isAutosave($0, r) && !formActionHidden($0) } } ?? [] }
     /// The page actions for the toolbar: those the page's lens does not draw itself.
     var toolbarActions: [Action] {
         guard let page = session.page else { return pageActions }
         let claimed = renderers.claimed(page)
         return claimed.isEmpty ? pageActions : pageActions.filter { !claimed.contains($0.id) }
     }
-    func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
+    func blockActions(_ id: ID) -> [Action] {
+        (offering?.blockActions(id) ?? []).filter { !formActionHidden($0) }
+    }
     /// Whether the view of block id draws its controls itself, so nothing
     /// around the block offers its actions or marks (`Renderers.block`).
     func ownsControls(_ id: ID) -> Bool {
@@ -276,13 +278,16 @@ public final class PageContext {
     }
 
     /// Whether a local rule hides form action a for the current draft. A
-    /// form with a problem on one of its values shows all its actions.
+    /// form with a refused value shows all its actions.
     func formActionHidden(_ a: Action) -> Bool {
         guard let present = renderers.formActionPresentation, let form = a.formID, let r = resolver else { return false }
         let actions = r.formActions(form)
         guard actions.allSatisfy({ $0.kind == "submit" }), autosaveAction(form) == nil, let fields = r.form(form) else { return false }
-        let names = Set(fields.map { "/values/" + $0.name })
-        if session.problems.contains(where: { $0.path.map(names.contains) == true }) { return false }
+        let paths = fields.map { "/values/" + $0.name.replacing("~", with: "~0").replacing("/", with: "~1") }
+        if session.problems.contains(where: { p in
+            guard let path = p.path, p.subject == nil || p.subject == form else { return false }
+            return paths.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }) { return false }
         for action in actions {
             guard let props = action.props else { continue }
             var draft: [String: JSONValue] = [:]
@@ -798,7 +803,7 @@ public final class PageContext {
     func submit(_ action: Action, subject: ID?, target: ID?, field: ID?,
         values: [String: JSONValue]) async -> Outcome?
     {
-        guard let resolver = offering, action.kind == "submit" else { return nil }
+        guard let resolver = offering, action.kind == "submit", !formActionHidden(action) else { return nil }
         let subject = action.formID ?? subject ?? resolver.page.subject ?? ""
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil { return nil }
         if let q = action.confirm, !q.isEmpty {

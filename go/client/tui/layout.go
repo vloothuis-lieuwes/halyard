@@ -489,7 +489,7 @@ func goneTitle(code string) string {
 func toolbar(pv *pageView) string {
 	var parts []string
 	menus := map[string]int{} // menu name → index in parts
-	items := groupItems(pv, pv.res.PageActions(), pv.page.Subject)
+	items := groupItems(pv, pv.pageActions(), pv.page.Subject)
 	pickAccels(items)
 	chord := func(accel string) string {
 		if accel == "" {
@@ -505,7 +505,7 @@ func toolbar(pv *pageView) string {
 		}
 		return ""
 	}
-	for _, a := range pv.res.PageActions() {
+	for _, a := range pv.pageActions() {
 		if a.Weight != "main" {
 			continue
 		}

@@ -45,7 +45,7 @@ func (pv *pageView) offers(a *halyard.Action, subject string) bool {
 	case a.Scope.Level == halyard.LevelField:
 		acts = pv.res.FieldActions(subject, a.Scope.Field)
 	case subject == "" || pv.page != nil && subject == pv.page.Subject:
-		acts = pv.res.PageActions()
+		acts = pv.pageActions()
 	default:
 		acts = slices.Concat(pv.controlOffers(pv.blockByID[subject], pv.res.BlockActions(subject)), pv.res.MarkupActions(subject), pv.res.MarkActions(subject))
 	}
