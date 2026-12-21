@@ -1332,7 +1332,11 @@ func (m *model) markItems(pv *pageView, b *halyard.Block) []menuItem {
 				return nil
 			}
 			// Opened after the current menu closes.
-			return func() tea.Msg { return openMenuMsg{actionsMenu(mk.Label, acts)} }
+			menu := actionsMenu(mk.Label, acts)
+			if pv.rs != nil && pv.rs.MarkContent != nil {
+				menu.body = Clean(pv.rs.MarkContent(pv.page, mk.ID))
+			}
+			return func() tea.Msg { return openMenuMsg{menu} }
 		}})
 	}
 	return items
@@ -1578,6 +1582,9 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 	}
 	if e, ok := m.entryOf(pv, raw, subject); ok {
 		return m.openEntry(e)
+	}
+	if rg := m.regionOf(pv); rg != nil && raw.Region == "" && raw.Scope.Level == halyard.LevelPage && m.r != nil && m.r.FullPage != nil && m.r.FullPage(raw) {
+		return m.regionNav(rg, halyard.Nav{To: to, Intent: raw.Intent})
 	}
 	if raw.Region == "" && m.regionOf(pv) == nil {
 		m.follow(halyard.Nav{To: to, Intent: raw.Intent})
@@ -1896,6 +1903,11 @@ func (m *model) rowLines(pv *pageView, i, width, height int) []string {
 
 func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	r := pv.rows[i]
+	if r.block != nil {
+		if fd := pv.fields[r.block.ID]; fd != nil && fd.hidden {
+			return nil
+		}
+	}
 	ind := strings.Repeat("  ", r.depth)
 	w := max(10, width-len(ind)-2)
 	// A row whose enter opens a page ends its first line with a dim ›.

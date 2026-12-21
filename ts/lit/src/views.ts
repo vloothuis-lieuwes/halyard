@@ -61,6 +61,7 @@ export function hostFor(ctx: PageContext): Host {
     markupActions: (id) => ctx.markupActions(id),
     fieldActions: (id, f) => ctx.fieldActions(id, f),
     pageActions: () => ctx.pageActions(),
+    menuItems,
     marks: (id) => ctx.marks(id),
     openMarks: (ids) => ctx.openMarks(ids),
     markedText: (b) => markedText(ctx, b),
@@ -164,10 +165,33 @@ export interface MenuLook {
   text?: boolean;
   /** Draw the text button as the main button. */
   main?: boolean;
+  extra?: View;
+}
+
+function menuItems(actions: Action[], draw: (action: Action) => View, extra: View = nothing): View {
+  const ordinary: Action[] = [];
+  const danger: Action[] = [];
+  const groups = new Map<string, Action[]>();
+  for (const action of actions) {
+    const name = action.props?.["menu"];
+    if (action.weight === "danger") danger.push(action);
+    else if (typeof name === "string" && name.trim()) {
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name)!.push(action);
+    } else ordinary.push(action);
+  }
+  return html`${ordinary.map(draw)}${Array.from(groups, ([name, group]) => html`
+    <div class="hy-menu-section" role="group" aria-label=${name}>
+      <div class="hy-menu-heading">${t(name)}</div>
+      ${group.map(draw)}
+    </div>`)}
+    ${extra}
+    ${danger.length && (ordinary.length || groups.size || extra !== nothing) ? html`<hr role="separator" />` : nothing}
+    ${danger.map(draw)}`;
 }
 
 export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions"), marks: readonly MarkItem[] = [], look: MenuLook = {}): View {
-  if (actions.length === 0 && marks.length === 0) return nothing;
+  if (actions.length === 0 && marks.length === 0 && (!look.extra || look.extra === nothing)) return nothing;
   const markup = ctx.session.page?.markup ?? [];
   const item = (a: Action): TemplateResult => {
     const targets = isDrop(a) ? (ctx.resolver?.dropTargets(a.id, subject ?? "") ?? []) : [];
@@ -202,7 +226,7 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
     : html`<summary class="hy-icon-button" aria-label=${label} title=${label}>⋯</summary>`;
   return html`<details class="hy-menu">
     ${button}
-    <div class="hy-menu-list" role="menu">${actions.map(item)}${marks.map(
+    <div class="hy-menu-list" role="menu">${menuItems(actions, item, look.extra)}${marks.map(
       ({ mark, actions: acts }) => html`<div class="hy-menu-group" role="group" aria-label=${mark.label}>
         <div class="hy-menu-heading hy-mark-heading">${t(mark.label)}</div>
         ${acts.map(

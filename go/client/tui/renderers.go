@@ -67,19 +67,27 @@ type Renderers struct {
 	// or "" to keep the server's placement. Only sidebar entries use it.
 	MenuScreen func(region, path string) string
 
-	manifests []*manifest.Manifest
-	cat       *manifest.Catalog
-	blocks    map[string]blockView
-	passages  map[string]func(*halyard.Block) ([]PassageLine, bool)
-	headings  map[string]bool // block types drawn [WithHeading]
-	controls  map[string]blockControl
-	markup    map[string]func(MarkupItem) string
-	links     map[string]func(LinkItem) string
-	enters    map[string]LinkEnterFunc
-	lenses    map[string]lensReg
-	regions   map[string]regionReg
-	inputs    map[string]InputControl
-	actions   map[string]actionReg
+	// FullPage identifies page actions that leave a region even for a query-only URL change.
+	FullPage func(*halyard.Action) bool
+	// MarkContent supplies plain text context for the mark action menu.
+	MarkContent func(*halyard.Page, string) string
+	// FormPresentation interprets action hints using current draft values.
+	FormPresentation func(halyard.Props, map[string]any) map[string]InputState
+	// LongtextEditor optionally offers structured editing alongside raw text.
+	LongtextEditor func(format, value string) *FormatEditor
+	manifests      []*manifest.Manifest
+	cat            *manifest.Catalog
+	blocks         map[string]blockView
+	passages       map[string]func(*halyard.Block) ([]PassageLine, bool)
+	headings       map[string]bool // block types drawn [WithHeading]
+	controls       map[string]blockControl
+	markup         map[string]func(MarkupItem) string
+	links          map[string]func(LinkItem) string
+	enters         map[string]LinkEnterFunc
+	lenses         map[string]lensReg
+	regions        map[string]regionReg
+	inputs         map[string]InputControl
+	actions        map[string]actionReg
 	// choiceColors holds the colour hooks of decorations that colour the
 	// chosen value of a choice (spec 20.5), by decoration name.
 	choiceColors map[string]func(props map[string]any, value string) (TagColor, bool)

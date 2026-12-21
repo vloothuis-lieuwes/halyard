@@ -47,6 +47,8 @@ export type Decode<P> = (props: unknown) => DecodeResult<P>;
  * with a format, `date` or `multichoice` (see {@link Renderers.input}).
  */
 export interface InputControl {
+  /** Palette token for a decorated option, when the client supplies one. */
+  choiceColor?(value: string): string | null;
   /** The id for the control's focusable element, so the label names it and core can focus it. */
   id: string;
   /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>`, and every `multichoice` control, sets `aria-labelledby` to it. */
@@ -183,6 +185,8 @@ export interface Host {
   markupActions(id: string): Action[];
   fieldActions(id: string, field: string): Action[];
   pageActions(): Action[];
+  /** Group named sections and separate destructive actions in overflow menus. */
+  menuItems?(actions: Action[], draw: (action: Action) => View, extra?: View): View;
   /** The kept marks of block id, in mark order, each with its actions (spec 3.1). */
   marks(id: string): MarkItem[];
   /** Activates drawn marks, by id: runs the only action of the only mark, or lets the user pick a mark and an action. */
@@ -565,6 +569,10 @@ export type RegionPlacement = "leading" | "trailing" | "overlay";
 
 /** How a client draws a region type (spec 10.2). The region type's vocabulary defines each option. */
 export interface RegionOptions {
+  /** Optional tools beside the close button in trailing and overlay panels. */
+  tools?: (page: Page, host: Host) => View;
+  /** Offer previous and next for rows that directly open this panel. */
+  adjacent?: boolean;
   /** Optional placement in a dedicated layout block. Falls back to trailing. */
   area?: (id: string, props: unknown) => import("./area.js").Area | undefined;
   /**
@@ -606,6 +614,15 @@ export interface DecorTarget {
 export type ViewFunction = (...args: any[]) => unknown;
 
 export class Renderers {
+  /** Show decorated choices in a menu with a swatch per option. */
+  coloredChoiceMenu = false;
+  /** App-provided menu items, such as downloads that do not navigate. */
+  pageMenuItems?: (page: Page, host: Host) => View;
+
+  /** Optional context for a passage in the mark action dialog, drawn below its label. */
+  markContent?: (page: Page, id: string, host: Host) => View;
+  /** Let users reveal optional blank fields in autosave forms. */
+  foldEmptyInputs?: (page: Page) => boolean;
   private manifests: Manifest[] = [];
   private cat = new Catalog();
   /** The vocabulary whose views are being registered, or null outside {@link Renderers.use}. */
