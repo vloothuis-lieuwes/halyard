@@ -72,6 +72,28 @@ describe("vocabulary action kinds", () => {
     expect(notices).toEqual(["beeped"]);
   });
 
+  it("lets a kind fetch one file through the app's file transport, and rejects without one", async () => {
+    const saved: string[] = [];
+    let got: Promise<void> | null = null;
+    const r = new Renderers().vocabulary(manifest).action("d.beep@1", decode, (it) => {
+      got = it.download("/files/a", "a.txt");
+    });
+    const session = { page: pageOf([beep()]), overlaid: false } as unknown as PageSession;
+    const files = { upload: () => Promise.reject(new Error("no")), download: async (p: string, n?: string) => void saved.push(`${p} ${n}`) };
+    const host = { update: () => undefined, notice: () => undefined, href: () => null, files } as unknown as ScreenHost;
+    const ctx = new PageContext("k", session, r, host);
+    void ctx.resolver;
+    vi.advanceTimersByTime(SETTLE_MS);
+    ctx.perform(ctx.pageActions()[0]!);
+    await got;
+    expect(saved).toEqual(["/files/a a.txt"]);
+
+    const bare = context(pageOf([beep()]), r).ctx;
+    vi.advanceTimersByTime(SETTLE_MS);
+    bare.perform(bare.pageActions()[0]!);
+    await expect(got).rejects.toThrow("no file transport");
+  });
+
   it("does not offer a kind it does not run, bad props, or nothing to do", () => {
     const page = pageOf([beep()]);
     expect(context(page, new Renderers().vocabulary(manifest)).ctx.pageActions()).toEqual([]);

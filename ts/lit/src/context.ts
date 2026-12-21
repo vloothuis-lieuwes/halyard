@@ -306,6 +306,10 @@ export class PageContext {
       this.renderers.views.action.get(a.kind)?.run(a.props ?? {}, subject, a.scope.field, {
         href: (p) => this.href(p),
         notice: (text) => this.host.notice(text),
+        download: (path, name) => {
+          const files = this.files;
+          return files ? files.download(path, name) : Promise.reject(new Error("halyard: no file transport"));
+        },
       });
     } catch (e) {
       console.warn(`halyard: action kind ${a.kind} failed: ${e instanceof Error ? e.name : typeof e}`);

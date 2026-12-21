@@ -82,3 +82,43 @@ private func page(_ actions: [Action]) -> Page {
     #expect(s.ready("b", now: t + 1 + Settled.wait))
     #expect(!s.ready("gone", now: t + 9))
 }
+
+private struct FilePage: SessionClient, FileClient {
+    let shown: Page
+    func page(_ path: String) async throws -> Page { shown }
+    func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .static }
+    func upload(_ data: Data, filename: String, mimeType: String) async throws -> String { "u" }
+    func download(_ path: String) async throws -> (data: Data, name: String?) { (Data(path.utf8), "a.txt") }
+}
+
+/// A kind may fetch one file through the client (spec 6.1.3); a client without files fails it.
+@MainActor @Test func aVocabularyKindDownloadsThroughTheClient() async throws {
+    var got: [String] = []
+    var failed = false
+    var r = Renderers(vocabularies: [Beeper.self])
+    r.action(Beeper.BeepV1.self) { it in
+        Task { @MainActor in
+            do {
+                let (data, name) = try await it.download("/files/\(it.props.tone)")
+                got.append("\(String(decoding: data, as: UTF8.self)) \(name ?? "")")
+            } catch { failed = true }
+        }
+    }
+    for files in [true, false] {
+        let shown = page([beep("f", "x")])
+        let client: any SessionClient = files ? FilePage(shown: shown) : OnePage(shown: shown)
+        let session = PageSession(client: client, path: "/p")
+        try await session.load()
+        let c = PageContext(session: session, renderers: r, client: client, hooks: ScreenHooks(navigate: { _, _ in }))
+        var clock = Date(timeIntervalSince1970: 0)
+        c.now = { clock }
+        _ = c.blockActions("a")
+        clock += Settled.wait
+        c.perform(try #require(c.blockActions("a").first), subject: "a")
+        for _ in 0..<50 where got.count + (failed ? 1 : 0) < (files ? 1 : 2) { await Task.yield() }
+    }
+    #expect(got == ["/files/x a.txt"])
+    #expect(failed)
+}
