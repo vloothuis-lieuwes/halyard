@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,6 +45,8 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	problems := fs.Bool("form-problems", false, "require field-specific form refusals to name an input")
 	write := fs.Bool("write", false, "allow submits on a disposable fixture")
 	confirm := fs.Bool("confirm", false, "also accept confirmation prompts")
+	journey := fs.String("journey", "", "create a sensitive portable replay file with full pages and submits")
+	checker := fs.String("check-journey", "", "executable reading a journey on stdin and printing a JSON failure name (empty string on success)")
 	trace := fs.String("trace", "", "create a new trace file")
 	coverage := fs.String("coverage", "", "create a coverage JSON file")
 	reset := fs.String("reset", "", "fixture reset executable, run before every attempt")
@@ -109,6 +112,32 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	cfg, err := explore.HTTP(ctx, fs.Arg(fs.NArg()-1), caps, tokens...)
 	if err != nil {
 		return fail(err)
+	}
+	if *journey != "" || *checker != "" {
+		if rec.Concurrent || editAction != "" || relations != "" {
+			return fail(errors.New("journeys require an ordinary walk or replay"))
+		}
+		cfg.RecordJourney = true
+		if *checker != "" {
+			cfg.CheckJourney = func(ctx context.Context, j *explore.Journey) (string, error) {
+				data, e := json.Marshal(j)
+				if e != nil {
+					return "", e
+				}
+				cmd := exec.CommandContext(ctx, *checker)
+				cmd.Stdin = bytes.NewReader(data)
+				cmd.Stderr = stderr
+				result, e := cmd.Output()
+				if e != nil {
+					return "", e
+				}
+				var name *string
+				if e = json.Unmarshal(result, &name); e != nil || name == nil {
+					return "", errors.New("expected a JSON string from journey checker")
+				}
+				return *name, nil
+			}
+		}
 	}
 	cfg.Write, cfg.Confirm = *write, *confirm
 	rec.FormProblems = rec.FormProblems || *problems
@@ -203,6 +232,11 @@ func runExplore(cmd string, args []string, stdout, stderr io.Writer) int {
 	}
 	if *trace != "" {
 		fmt.Fprintf(stdout, "trace %q\n", *trace)
+	}
+	if rep.Journey != nil {
+		if e := writeReport(*journey, rep.Journey); e != nil {
+			return fail(e)
+		}
 	}
 	if e := writeReport(*coverage, cov); e != nil {
 		return fail(e)

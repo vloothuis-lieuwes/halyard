@@ -31,3 +31,4 @@ export * from "./raw.js";
 export * from "./locale.js";
 export * from "./search.js";
 export * from "./menu.js";
+export * from "./journey.js";

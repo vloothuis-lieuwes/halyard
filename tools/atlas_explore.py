@@ -86,6 +86,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--check-relations", action="store_true",
                         help="run only the concurrent relation edit regression")
+    parser.add_argument("--journey", action="store_true",
+                        help="also save full pages and submits to journey.json for tools/portable.py")
     parser.add_argument("--out", type=Path, help="new directory for walk recordings")
     args = parser.parse_args()
     args.sail = args.sail.resolve()
@@ -110,7 +112,8 @@ def main():
             with fixture(root, args, "walk") as base:
                 run(cli, "explore", "-write", "-fresh", "-actors", "2",
                     "-seed", str(args.seed), "-steps", str(args.steps),
-                    "-trace", "walk.json", "-coverage", "coverage.json", base,
+                    "-trace", "walk.json", "-coverage", "coverage.json",
+                    *(["-journey", "journey.json"] if args.journey else []), base,
                     env=env, cwd=out)
             with fixture(root, args, "replay") as base:
                 run(cli, "replay", "-write", "-trace", "replay.json", "walk.json",

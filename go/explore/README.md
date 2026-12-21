@@ -126,6 +126,52 @@ returned trace with the same checks and replay it using `cfg.Replay`.
 [The tests](explore_test.go) include shrinking an injected failure across
 changing IDs and replaying two actors' conflicting autosaves.
 
+## Native client checks
+
+Add `-journey app.json` to an ordinary explore or replay command for
+[portable replay](../../spec/journeys.md). It retains full page snapshots
+and submits, so limit walk length and protect the file. The Go API exposes
+the same data through `Config.RecordJourney` and `Report.Journey`.
+
+To shrink a native property, supply a trusted executable explicitly with
+`-check-journey`. It reads one journey on stdin for each completed walk,
+including each reduction attempt. Write one JSON string to stdout. Return
+`""` on success or a stable property name such as `"task-title"` for a
+violation. Send diagnostics to stderr. A nonzero exit or malformed output
+is a harness error and cannot count as a reproducing failure. The Go
+equivalent is `Config.CheckJourney`. Use a fresh model inside the checker
+each time. Keep step numbers, values and generated IDs out of failure names.
+
+```sh
+/tmp/halyard explore -write -reset ./restore-fixture -steps 100 -seed 42 \
+  -check-journey ./check-app -trace run.json -shrink reduced.json "$BASE"
+/tmp/halyard replay -write -reset ./restore-fixture -journey reduced-app.json \
+  -check-journey ./check-app reduced.json "$BASE"
+```
+
+For example, make this Node script executable in an app that depends on
+`@sourcehaven/halyard`. This property checks that the saved title is visible
+on the task board. The script lets unexpected errors terminate the checker.
+
+```js
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { replayJourney } from "@sourcehaven/halyard";
+
+let failure = "";
+await replayJourney(JSON.parse(readFileSync(0, "utf8")), ({ submit, outcome, after }) => {
+  if (submit?.action !== "add" || outcome?.outcome !== "stored") return;
+  const task = after.blocks.find(b => b.id === outcome.focus);
+  if (!task || task.label !== submit.values?.title) failure = "task-title";
+});
+console.log(JSON.stringify(failure));
+```
+
+The replay command applies after a reproducible failure. The checker
+is independent of the recorded data and must be specified again. Concurrent
+form comparisons and relation plans have multiple walks and do not support
+journey output.
+
 ## Rela Sail with the Atlas demo
 
 [The reference test](atlas_test.go) creates a task, checks its title,
@@ -153,6 +199,10 @@ pg_dump -Fc -f /tmp/atlas-demo.dump "$DEMO_DB"
 python3 tools/atlas_explore.py --sail /tmp/rela-sail-test \
   --project "$PROJECT" --dump /tmp/atlas-demo.dump --out /tmp/atlas-run
 ```
+
+Pass `--journey` to include a portable transcript of the generated walk.
+From the repository root run `python3 tools/portable.py --journey /tmp/atlas-run/journey.json`
+to compare native clients against that same fixture.
 
 The defaults are `--user usr_demo_nieuws --seed 42 --steps 150`. Use a
 fresh output directory for each run. Keep the dump and recordings private.

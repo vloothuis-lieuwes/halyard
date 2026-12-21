@@ -230,3 +230,29 @@ func TestPickerFailureDoesNotSubmitOnReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestJourneyPropertyShrinks(t *testing.T) {
+	c := campaignApp("")
+	c.CheckJourney = func(_ context.Context, j *Journey) (string, error) {
+		for _, e := range j.Events {
+			if e.Submit != nil && e.Submit.Action == "add" {
+				return "native/add", nil
+			}
+		}
+		return "", nil
+	}
+	trace := Trace{Seed: ^uint64(0), Steps: []Step{{Action: "help", Actor: 1}, {Op: "back", Actor: 1}, {Action: "open"}, {Action: "add"}}}
+	report, err := c.Replay(t.Context(), trace)
+	if err == nil || report.Failure != "journey/native/add" || report.Journey.Seed != "18446744073709551615" {
+		t.Fatal(report, err)
+	}
+	reduced, err := c.Shrink(t.Context(), report)
+	if err != nil || len(reduced.Steps) != 2 {
+		t.Fatal(reduced, err)
+	}
+	c.CheckJourney = func(context.Context, *Journey) (string, error) { return "", errors.New("runner unavailable") }
+	report, err = c.Replay(t.Context(), trace)
+	if err == nil || report.Failure != "" {
+		t.Fatal("harness errors must not shrink", report, err)
+	}
+}
