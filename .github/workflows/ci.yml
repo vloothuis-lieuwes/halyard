@@ -38,6 +38,10 @@ jobs:
         working-directory: go
     steps:
       - uses: actions/checkout@v4
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -98,6 +102,10 @@ jobs:
       - run: |
           echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
           echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -194,6 +202,10 @@ jobs:
       - run: |
           echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
           echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
+      - name: Generate shared client histories
+        run: |
+          python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
+          echo "HALYARD_HISTORIES=$RUNNER_TEMP/histories.json" >> "$GITHUB_ENV"
       - run: swift --version
       - run: swift build -Xswiftc -warnings-as-errors
       - run: swift test

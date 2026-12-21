@@ -431,7 +431,8 @@ func (m *model) mainHints() []hint {
 
 // keyHints are the hints for the focused pane, most useful first.
 func (m *model) keyHints() []hint {
-	tail := append(m.mainHints(), hint{key: "tab", label: T("pane")}, hint{key: "q", label: T("quit")})
+	qLabel, _ := m.qAction()
+	tail := append(m.mainHints(), hint{key: "tab", label: T("pane")}, hint{key: "q", label: qLabel})
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
 		if hs := m.menuKeyHints(); len(hs) > 0 {
 			return hs
@@ -453,7 +454,7 @@ func (m *model) keyHints() []hint {
 	if pv.snap.Gone != nil || pv.snap.Stream == session.Static || pv.snap.Stream == session.Reconnecting {
 		hs = append(hs, hint{key: "r", label: T("reload")})
 	}
-	lensHints, _, lensEnter := m.lensKeys(pv)
+	lensHints, taken, lensEnter := m.lensKeys(pv)
 	enter := pv.enterLabel()
 	if lensEnter != "" {
 		enter = lensEnter
@@ -468,8 +469,12 @@ func (m *model) keyHints() []hint {
 	if enter != "" {
 		hs = append(hs, hint{key: "enter", label: barLabel(enter)})
 	}
-	hs = append(hs, viewHints(lensHints, control.takes)...)
 	binds := m.bindings(pv)
+	if m.adjacentPanel() != nil && !control.takes["J"] && !control.takes["K"] && !taken["J"] && !taken["K"] &&
+		!slices.ContainsFunc(binds, func(b binding) bool { return b.key == "J" || b.key == "K" }) {
+		hs = append(hs, hint{key: "J/K", label: T("next/previous")})
+	}
+	hs = append(hs, viewHints(lensHints, control.takes)...)
 	noteDanger(pv, binds, time.Now())
 	var main, other, danger []binding
 	nSel, nPage := 0, 0
