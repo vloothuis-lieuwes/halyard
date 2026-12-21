@@ -119,6 +119,7 @@ export interface ScreenHost {
 
 /** The state of one form on a page (spec 6.5). What the user typed is kept per input block in {@link PageContext.typed}. */
 export interface FormState {
+  showEmpty?: boolean;
   /** Messages per input block id, from the last check or refusal. */
   errors: Record<string, string>;
   refused?: Set<string>;

@@ -23,7 +23,7 @@ func (pv *pageView) isStop(r row) bool {
 	case r.block != nil:
 		b := r.block
 		if fd := pv.fields[b.ID]; fd != nil {
-			return !fd.in.Readonly
+			return !fd.in.Readonly && !fd.hidden
 		}
 		if b.Type == baseline.TypeInputV1 {
 			return false

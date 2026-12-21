@@ -24,6 +24,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { ref } from "lit/directives/ref.js";
 import type { PageContext } from "./context.js";
 import "./controls.js";
+import { choiceMenu } from "./choice-menu.js";
 import { MAX_RELATION_CHOICES, type HyFileElement, type HyRelationElement } from "./controls.js";
 import type { InputControl, InputRenderer, InputSuggest } from "./renderers.js";
 import { t, unsupported, weightClass } from "./views.js";
@@ -152,6 +153,15 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       // A decoration may colour the chosen value; the colour follows the draft (spec 20.5).
       const color = ctx.renderers.choiceColorOf(b, p.choices, text);
       const colored = (b.decor ?? []).some((d) => ctx.renderers.choiceColors.has(d.name));
+      if (colored && !readonly && typeof HTMLElement.prototype.showPopover === "function" && ctx.renderers.coloredChoiceMenu) {
+        const choices = p.choices.map(c => ({ ...c, color: ctx.renderers.choiceColorOf(b, p.choices, c.value) }));
+        if (none && (!required || !text)) choices.unshift({ value: "", label: required ? msg("choose") : msg("none"), color: null });
+        return choiceMenu(id, b.id, label, choices, text, (v, button) => {
+          set(v);
+          if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id, button.closest("form"));
+          ctx.update();
+        });
+      }
       const onChoice = (e: Event): void => {
         onText(e);
         if (colored) ctx.update();
@@ -196,7 +206,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       // Create is offered on a screen of the stack, not in a query form (spec 6.5.2).
       const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a))) ? p.create : [];
       return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source} .create=${create}
-        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known} .unnamed=${msg("selectedItem")}
+        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known} .unnamed=${msg("selectedItem")} .searchHint=${msg("search")}
         @hy-create=${(e: CustomEvent<string>) => ctx.openCreate(b.id, e.detail)}
         @input=${(e: Event) => {
           const el = e.currentTarget as HyRelationElement;
@@ -285,6 +295,7 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
       }
     : null;
   const control: InputControl = {
+    choiceColor: (v) => ctx.renderers.choiceColorOf(b, p.choices, v),
     id,
     labelId: `${id}-label`,
     part: b.id,
@@ -362,7 +373,8 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const state = auto === "saving" ? msg("saving") : auto === "error" && !err ? msg("notSaved") : "";
   // An empty input has no value to read, so a style that draws inputs as text can still show the field.
   const empty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
-  return html`<div ?hidden=${stateHint === "hidden"} class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
+  const optional = auto !== null && !p.required && !err && !auto && empty && !ctx.typed.has(b.id);
+  return html`<div ?data-hy-optional-empty=${optional} ?hidden=${stateHint === "hidden"} class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
     ${p.input === "boolean" ? html`${c}${label}` : html`${label}${c}`}
     ${auto !== null ? html`<span class="hy-save-state ${auto ? `hy-state-${auto}` : ""}" aria-live="polite">${state}</span>` : nothing}
     ${p.help ? html`<div class="hy-help">${t(p.help)}</div>` : nothing}
@@ -436,7 +448,8 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
     // A relation input is kept by a pick, never by leaving its search text (spec 6.5.4).
     if (id && !(e.type === "focusout" && (e.target as Element).closest("hy-relation"))) ctx.keep(id, e.currentTarget as HTMLFormElement);
   };
-  return html`<form class="hy-form ${auto ? "hy-autosave-form" : ""}" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
+  const fold = auto && ctx.session.page && ctx.renderers.foldEmptyInputs?.(ctx.session.page);
+  return html`<form ?data-hy-fold-empty=${fold && !st.showEmpty} class="hy-form ${auto ? "hy-autosave-form" : ""}" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
     ${ref((el) => (st.el = el instanceof HTMLFormElement ? el : undefined))}
     role=${query ? "search" : nothing} autocomplete=${auto ? "off" : nothing}
     @submit=${(e: SubmitEvent) => e.preventDefault()}
@@ -512,6 +525,8 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       if (a) run(a, e.currentTarget as HTMLFormElement);
     }}>
     ${body}
+    ${fold ? html`<button type="button" class="hy-show-empty" aria-expanded=${String(!!st.showEmpty)}
+      @click=${() => { st.showEmpty = !st.showEmpty; ctx.update(); }}>${msg(st.showEmpty ? "hideEmpty" : "showEmpty")}</button>` : nothing}
     ${actions.length
       ? html`<div class="hy-buttons">
           ${actions.map(

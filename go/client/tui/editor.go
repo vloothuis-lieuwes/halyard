@@ -36,7 +36,7 @@ func (f *form) editorField() *field {
 	if f.page == nil || f.query && f.fid == f.page.queryForm || len(f.fields) != 1 {
 		return nil
 	}
-	if fd := f.fields[0]; fd.in.Type == "longtext" && !fd.in.Readonly {
+	if fd := f.fields[0]; fd.in.Type == "longtext" && !fd.in.Readonly && !fd.structured {
 		return fd
 	}
 	return nil
