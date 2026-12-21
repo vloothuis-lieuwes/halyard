@@ -25,11 +25,22 @@ type ActionItem[P any] struct {
 	// Notice shows text in the status line, cleaned. Call it only before
 	// the code returns, not from its command.
 	Notice func(text string)
+	// Save fetches path, a path under the server base, with the user's
+	// credentials and saves it to a file the user names; name is the
+	// suggested file name (spec 6.1.3). It is the only way a kind reaches
+	// the server. The client says when it cannot download.
+	Save func(path, name string) tea.Cmd
+}
+
+// kindEnv is what the client gives the code of a vocabulary kind.
+type kindEnv struct {
+	notice func(string)
+	save   func(path, name string) tea.Cmd
 }
 
 type actionReg struct {
 	offers func(props map[string]any) bool
-	run    func(props map[string]any, subject, field string, notice func(string)) tea.Cmd
+	run    func(props map[string]any, subject, field string, env kindEnv) tea.Cmd
 }
 
 // Action runs actions of vocabulary kind name with run, on this client only
@@ -45,12 +56,12 @@ func Action[P any](r *Renderers, name string, decode func(map[string]any) (P, []
 			p, _, ok := decode(props)
 			return ok && (offers == nil || offers(p))
 		},
-		run: func(props map[string]any, subject, field string, notice func(string)) tea.Cmd {
+		run: func(props map[string]any, subject, field string, env kindEnv) tea.Cmd {
 			p, _, ok := decode(props)
 			if !ok {
 				return nil
 			}
-			return run(ActionItem[P]{Props: p, Subject: subject, Field: field, Notice: notice})
+			return run(ActionItem[P]{Props: p, Subject: subject, Field: field, Notice: env.notice, Save: env.save})
 		},
 	}
 }
@@ -123,5 +134,8 @@ func (m *model) runKind(pv *pageView, a *halyard.Action, subject string) (cmd te
 			m.r.log.Error("action kind panicked", "kind", Line(raw.Kind))
 		}
 	}()
-	return m.r.actions[raw.Kind].run(raw.Props, subject, raw.Scope.Field, func(text string) { m.setInfo(Line(clip(text, 1024))) })
+	return m.r.actions[raw.Kind].run(raw.Props, subject, raw.Scope.Field, kindEnv{
+		notice: func(text string) { m.setInfo(Line(clip(text, 1024))) },
+		save:   m.save,
+	})
 }
