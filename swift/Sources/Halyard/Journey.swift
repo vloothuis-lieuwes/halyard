@@ -1,14 +1,48 @@
 /// A transcript from halyard explore -journey. Only fixture responses are used.
 public struct Journey: Decodable, Sendable {
     public struct Step: Decodable, Sendable {
-        public let actor: Int?
-        public let op: String?
-        public let action, subject, target, field: ID?
-        public let subjects: [ID]?
-        public let values: [String: JSONValue]?
-        public let change: String?
+        public enum Operation: Sendable {
+            case back, menu, refresh, stream
+            case perform(ID, Performance, change: String?)
+        }
+
+        public let actor: Int
+        public let operation: Operation
         public let from, result: String
         public let focus, choice, to: String?
+
+        private enum Keys: String, CodingKey {
+            case actor, op, action, subject, target, field, subjects, values, change
+            case from, result, focus, choice, to
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            actor = try c.decodeIfPresent(Int.self, forKey: .actor) ?? 0
+            guard actor >= 0 else {
+                throw DecodingError.dataCorruptedError(forKey: .actor, in: c, debugDescription: "Negative actor")
+            }
+            from = try c.decode(String.self, forKey: .from)
+            result = try c.decode(String.self, forKey: .result)
+            focus = try c.decodeIfPresent(String.self, forKey: .focus)
+            choice = try c.decodeIfPresent(String.self, forKey: .choice)
+            to = try c.decodeIfPresent(String.self, forKey: .to)
+            switch (try c.decodeIfPresent(String.self, forKey: .op), try c.decodeIfPresent(ID.self, forKey: .action)) {
+            case ("back", nil): operation = .back
+            case ("menu", nil): operation = .menu
+            case ("refresh", nil): operation = .refresh
+            case ("stream", nil): operation = .stream
+            case (nil, let id?):
+                let input = try Performance(subject: c.decodeIfPresent(ID.self, forKey: .subject),
+                    target: c.decodeIfPresent(ID.self, forKey: .target),
+                    field: c.decodeIfPresent(ID.self, forKey: .field),
+                    values: c.decodeIfPresent([String: JSONValue].self, forKey: .values),
+                    subjects: c.decodeIfPresent([ID].self, forKey: .subjects))
+                operation = .perform(id, input, change: try c.decodeIfPresent(String.self, forKey: .change))
+            default:
+                throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "Expected one operation or action")
+            }
+        }
     }
 
     public struct Interaction: Decodable, Sendable {
@@ -38,7 +72,7 @@ public struct Journey: Decodable, Sendable {
                 .divergence(seed: seed, step: index + 1, reason: reason)
             }
             let s = event.step
-            let previous = actors[s.actor ?? 0]
+            let previous = actors[s.actor]
             let stack = previous?.stack ?? [Screen(path: start)]
             let p = event.before
             guard p.path == stack.last?.path, p.path == s.from, previous == nil || previous?.after == p else {
@@ -47,26 +81,26 @@ public struct Journey: Decodable, Sendable {
             var nav = Nav()
             var sent: Submit?
             var page = p
-            switch s.op {
-            case "back": nav.dismiss = true
-            case "menu": nav.to = p.menu ?? menu
-            case "refresh", "stream": page = event.after
-            case nil:
+            switch s.operation {
+            case .back: nav.dismiss = true
+            case .menu: nav.to = p.menu ?? menu
+            case .refresh, .stream: page = event.after
+            case .perform(let id, let input, let change):
                 let resolver = try Resolver(p)
-                guard let a = p.actions?.first(where: { $0.id == s.action }), resolver.runs(a) else {
+                guard let a = p.actions?.first(where: { $0.id == id }), resolver.runs(a) else {
                     throw failed("action unavailable")
                 }
-                let subject = (a.scope.level == "page" ? p.subject : s.subject) ?? ""
-                if let ids = s.subjects {
-                    guard resolver.applicableSubjects(a, ids, target: s.target ?? "") == ids else { throw failed("bulk subjects") }
-                } else if a.scope.gesture == "drop", !resolver.dropTargets(a.id, subject).contains(s.target ?? "") {
+                let subject = (a.scope.level == "page" ? p.subject : input.subject) ?? ""
+                if let ids = input.subjects {
+                    guard resolver.applicableSubjects(a, ids, target: input.target ?? "") == ids else { throw failed("bulk subjects") }
+                } else if a.scope.gesture == "drop", !resolver.dropTargets(a.id, subject).contains(input.target ?? "") {
                     throw failed("drop target")
                 }
                 if a.kind == "submit" {
                     guard let answer = event.outcome, ([answer.outcome] + (answer.refused ?? []).map(\.code)).joined(separator: "/") == s.result else { throw failed("answer") }
-                    var values = s.values
-                    if let change = s.change {
-                        values = try resolver.changeSubmit(a, form: s.subject ?? "", name: change, value: values?[change]).get().values
+                    var values = input.values
+                    if let change {
+                        values = try resolver.changeSubmit(a, form: input.subject ?? "", name: change, value: values?[change]).get().values
                     } else if let id = a.formID {
                         guard resolver.formActions(id).contains(a) else { throw failed("form action") }
                         guard let inputs = resolver.form(id) else { throw failed("form") }
@@ -82,20 +116,21 @@ public struct Journey: Decodable, Sendable {
                     let session = PageSession(client: fixture, path: p.path)
                     defer { session.close() }
                     _ = try await session.load()
-                    let result = try await session.submit(a, Performance(subject: s.subject, target: s.target,
-                        field: s.field, values: values, subjects: s.subjects, stack: stack))
+                    var performance = input
+                    performance.values = values
+                    performance.stack = stack
+                    let result = try await session.submit(a, performance)
                     sent = await fixture.sent
                     nav = needsInput(result).map { Nav(to: $0, intent: "task") } ?? outcomeNav(result)
                     if session.gone != nil && nav.to == nil && nav.dismiss != true { nav.dismiss = true }
                     guard session.pending.isEmpty else { throw failed("pending submit") }
                     page = session.confirmed ?? p
                 } else if a.kind == "open", a.formID != nil {
-                    nav = Nav(to: try resolver.query(a, values: s.values ?? [:]).get(), intent: a.intent)
+                    nav = Nav(to: try resolver.query(a, values: input.values ?? [:]).get(), intent: a.intent)
                 } else {
-                    nav = Nav(to: resolver.fill(a, subject: subject, target: s.target ?? ""), intent: a.intent,
-                        dismiss: a.kind == "dismiss", until: resolver.fillUntil(a, subject: subject, target: s.target ?? ""))
+                    nav = Nav(to: resolver.fill(a, subject: subject, target: input.target ?? ""), intent: a.intent,
+                        dismiss: a.kind == "dismiss", until: resolver.fillUntil(a, subject: subject, target: input.target ?? ""))
                 }
-            default: throw failed("unknown operation")
             }
             guard event.outcome != nil || s.result == "navigate",
                 (event.outcome?.focus?.string ?? "") == (s.focus ?? ""),
@@ -107,7 +142,7 @@ public struct Journey: Decodable, Sendable {
             if nav.to?.isEmpty == false || nav.dismiss == true { page = event.after }
             guard page == event.after else { throw failed("settled page") }
             let actual = Interaction(step: s, before: p, after: page, submit: sent, outcome: event.outcome, stack: next)
-            actors[s.actor ?? 0] = actual
+            actors[s.actor] = actual
             try await check(actual)
         }
     }

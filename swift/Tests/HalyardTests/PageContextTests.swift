@@ -377,7 +377,11 @@ import AppKit
             let input = try #require(titleInput(host))
             #expect(input.bounds.height > 0)
             #expect(window.makeFirstResponder(input))
-            let title = try #require(event.step.values?["title"]?.stringValue)
+            guard case .perform(_, let performance, _) = event.step.operation else {
+                Issue.record("Expected a form action")
+                return
+            }
+            let title = try #require(performance.values?["title"]?.stringValue)
             let editor = try #require(input.currentEditor())
             editor.string = title
             NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: input)
