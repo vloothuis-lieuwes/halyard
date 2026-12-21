@@ -249,6 +249,12 @@ export interface Host {
    * and the lens leaves it out of the page. The last offer of a draw wins.
    */
   menuHead(head?: MenuHead): boolean;
+  /**
+   * Where the app draws this page when it is the menu page (spec 10.6):
+   * `side` in the sidebar, `top` in the bar at the top of the window,
+   * `narrow` in the menu view of a narrow window. Null for any other page.
+   */
+  menuPlacement(): MenuPlacement | "narrow" | null;
   /** How files move, or null when the app has none. */
   files(): FileTransport | null;
   /** The URL of a server path for an image, or null. */
@@ -499,7 +505,17 @@ export interface LensOptions<P> {
   check?: (page: Page, root: TreeNode, props: P) => boolean;
   /** The ids of the page actions the lens draws itself, such as a composer or period controls. The header and filter bar leave them out. */
   claims?: (page: Page) => ReadonlySet<string>;
+  /**
+   * Where the app draws a menu page (spec 10.6) this lens draws: in the
+   * sidebar or in a bar at the top of the window. Default: the sidebar. A
+   * page that fails check goes in the sidebar, and a narrow window keeps
+   * its own menu view. See {@link Host.menuPlacement}.
+   */
+  placement?: (page: Page, props: P) => MenuPlacement;
 }
+
+/** Where a wide window draws the menu page: in the sidebar or in a bar at the top. */
+export type MenuPlacement = "side" | "top";
 
 /** What a lens draws at the head of the menu, in place of the app's name. See {@link Host.menuHead}. */
 export interface MenuHead {
@@ -627,6 +643,8 @@ export class Renderers {
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
+  /** @internal Where each lens asks the app to draw its menu page. */
+  readonly placements = new Map<string, (page: Page, root: TreeNode) => MenuPlacement>();
   /** @internal Layouts tried, in order, for a page no lens draws. */
   readonly layouts: Layout[] = [];
   /** @internal Optional form presentation rules keyed by a submit action property. */
@@ -816,7 +834,26 @@ export class Renderers {
     });
     if (opts.claims) this.claims.set(n, opts.claims);
     else this.claims.delete(n);
+    const place = opts.placement;
+    if (place) {
+      this.placements.set(n, (page, root) => {
+        const r = decode(page.props ?? {});
+        if (!r.ok || (opts.check && !opts.check(page, root, r.value))) return "side";
+        return place(page, r.value) === "top" ? "top" : "side";
+      });
+    } else this.placements.delete(n);
     return this;
+  }
+
+  /** @internal Where a wide window draws page as the menu page: what its lens asks for, else the sidebar. */
+  menuPlacement(page: Page, root: TreeNode): MenuPlacement {
+    const name = page.lens;
+    if (!name || !this.draws("lens", name)) return "side";
+    try {
+      return this.placements.get(name)?.(page, root) ?? "side";
+    } catch {
+      return "side";
+    }
   }
 
   /**

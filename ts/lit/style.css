@@ -213,6 +213,88 @@ halyard-app .hy-menu-page .hy-row[aria-current="page"] {
   padding: 1rem 1.25rem 3rem;
 }
 
+/*
+ * A menu page whose lens asks for the top bar (spec 10.6): the bar spans the
+ * window and stays on view; leading regions, the main area and trailing
+ * regions go under it. The app measures the bar into --hy-appbar-height.
+ */
+.hy-app.hy-menu-top {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+}
+
+.hy-app.hy-menu-top.hy-has-trailing {
+  grid-template-columns: auto 1fr var(--hy-trailing);
+}
+
+.hy-appbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 1rem;
+  background: var(--hy-surface);
+  border-bottom: 1px solid var(--hy-border);
+}
+
+.hy-appbar > .hy-shell-title {
+  flex: none;
+  margin: 0;
+}
+
+/* The menu takes the room left between the name and the app's own controls, which never shrink. */
+.hy-appbar > .hy-menu-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hy-appbar .hy-menu-page-head {
+  margin: 0;
+  padding-right: 0;
+  min-height: 0;
+}
+
+.hy-appbar-end {
+  flex: none;
+  margin-left: auto;
+}
+
+.hy-menu-top > .hy-regions-leading {
+  grid-column: 1;
+  grid-row: 2;
+  width: var(--hy-sidebar);
+  background: var(--hy-surface);
+  border-right: 1px solid var(--hy-border);
+  padding: 1rem 0.75rem;
+}
+
+.hy-menu-top > .hy-main-area,
+.hy-menu-top > .hy-regions-trailing,
+.hy-menu-top > .hy-regions-overlay {
+  grid-row: 2;
+}
+
+.hy-menu-top > .hy-regions-overlay {
+  top: var(--hy-appbar-height, 0px);
+  height: calc(100vh - var(--hy-appbar-height, 0px));
+}
+
+.hy-menu-top .hy-header:not(.hy-header-narrow) {
+  top: var(--hy-appbar-height, 0px);
+}
+
+.hy-menu-top .hy-screen > .hy-page {
+  --hy-sticky-top: calc(var(--hy-appbar-height, 0px) + var(--hy-header-height, 0px));
+}
+
 /* The header stays on view, so its actions are at hand anywhere on a long page. */
 .hy-header {
   position: sticky;
@@ -259,11 +341,13 @@ halyard-app .hy-menu-page .hy-row[aria-current="page"] {
 /* In a short window, such as at 400% zoom, the header would cover the page. */
 @media (max-height: 30rem) {
   .hy-header,
-  .hy-bar {
+  .hy-bar,
+  .hy-appbar {
     position: static;
   }
 
-  .hy-screen > .hy-page {
+  .hy-screen > .hy-page,
+  .hy-menu-top .hy-screen > .hy-page {
     --hy-sticky-top: 0px;
   }
 }

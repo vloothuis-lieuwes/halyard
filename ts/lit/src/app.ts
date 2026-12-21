@@ -50,7 +50,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
-import { Renderers, type MenuHead, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
+import { Renderers, type MenuHead, type MenuPlacement, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, hostFor, isDrop, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
@@ -1951,6 +1951,50 @@ export class HalyardAppElement extends LitElement {
     </nav>`;
   }
 
+  /** Where a wide window draws the menu page in this draw. See {@link placeMenu}. */
+  private placement: MenuPlacement = "side";
+
+  /**
+   * Decides where a wide window draws the menu page: where its lens asks
+   * ({@link LensOptions.placement}), else in the sidebar. A narrow window
+   * keeps its own layout. While a menu loads or after it fails, the
+   * placement stays, so the layout does not jump. When the placement
+   * changes with focus in the old menu, focus moves to the current screen.
+   */
+  private placeMenu(): void {
+    let next: MenuPlacement = this.placement;
+    const m = this.menuState();
+    if (!m) next = "side";
+    else if (!m.failed) {
+      const page = m.ctx.session.page;
+      const root = m.ctx.resolver?.root;
+      if (page && root) next = this.renderers.menuPlacement(page, root);
+    }
+    if (next === this.placement) return;
+    const lost = !this.narrow && !!this.querySelector(this.placement === "top" ? ".hy-appbar" : ".hy-sidebar")?.contains(document.activeElement);
+    this.placement = next;
+    if (lost) void this.updateComplete.then(() => this.focusScreen());
+  }
+
+  /**
+   * The bar at the top of a wide window, for a menu page whose lens asks for
+   * it (spec 10.6): the app's name or the lens's head, the menu page, then
+   * the app's footer. Leading regions that hold a page show in a column
+   * under it (spec 10.2). There is no hide control: the bar is one line.
+   */
+  private appBar(): TemplateResult {
+    const leading = this.placed("leading").filter(({ ctx }) => ctx);
+    const menu = this.menuPane();
+    return html`<header class=${menu.headed ? "hy-appbar hy-head-over" : "hy-appbar"} ?inert=${!!this.presenting}>
+        ${this.shellTitle(menu.headed, false)}
+        ${menu.view}
+        ${this.footer ? html`<div class="hy-appbar-end">${this.footer()}</div>` : nothing}
+      </header>
+      ${leading.length
+        ? html`<div class="hy-regions-leading" ?inert=${!!this.presenting}>${leading.map(({ r, ctx }) => this.regionPane(r, ctx))}</div>`
+        : nothing}`;
+  }
+
   /** The sidebar: the menu page, then the leading regions (spec 10.2, 10.6). */
   private sidebar(): TemplateResult | typeof nothing {
     if (this.narrow) return this.menuViewPane();
@@ -2101,6 +2145,7 @@ export class HalyardAppElement extends LitElement {
     const s = v.ctx.session;
     const page = ctx.session.page;
     const base = this.screens.get(this.visible()[0] ?? "")?.entry.path ?? "";
+    ctx.menuPlacement = this.narrow ? "narrow" : this.placement;
     ctx.currentEntry = page && ctx.resolver ? (currentEntry(menuEntries(ctx.resolver), base)?.id ?? null) : null;
     this.drawn.set(MENU_KEY, { key: MENU_KEY, ctx, menu: true, stale: held });
     // The lens offers its head while it draws the body, so the body is drawn first.
@@ -2321,7 +2366,7 @@ export class HalyardAppElement extends LitElement {
     if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
       // Alt and Shift may be down: some keyboard layouts need them for the backslash.
       // Ctrl-\ or ⌘\ hides or shows the sidebar of a wide window; never while typing or over a dialog.
-      if (this.narrow || this.presenting || this.palette || typing || this.querySelector("dialog[open]")) return;
+      if (this.narrow || this.presenting || this.palette || typing || this.placement === "top" || this.querySelector("dialog[open]")) return;
       e.preventDefault();
       this.setSidebarHidden(!this.sidebarHidden);
       return;
@@ -2642,9 +2687,19 @@ export class HalyardAppElement extends LitElement {
     this.bars ??= new ResizeObserver((es) => {
       for (const e of es) {
         const el = e.target as HTMLElement;
+        if (el.classList.contains("hy-appbar")) {
+          if (el.isConnected) this.style.setProperty("--hy-appbar-height", `${el.offsetHeight}px`);
+          continue;
+        }
         el.closest<HTMLElement>(".hy-screen")?.style.setProperty("--hy-header-height", `${el.offsetHeight}px`);
       }
     });
+    const bar = this.querySelector<HTMLElement>(":scope > .hy-app > .hy-appbar");
+    if (!bar) this.style.removeProperty("--hy-appbar-height");
+    else if (!this.barred.has(bar)) {
+      this.barred.add(bar);
+      this.bars.observe(bar);
+    }
     for (const screen of this.querySelectorAll<HTMLElement>(".hy-screen")) {
       const el = screen.querySelector<HTMLElement>(":scope > .hy-header:not(.hy-header-narrow), :scope > .hy-header > .hy-bar");
       if (!el) screen.style.removeProperty("--hy-header-height");
@@ -2876,7 +2931,9 @@ export class HalyardAppElement extends LitElement {
     const tabs = narrow ? this.tabs() : null;
     // A sheet or an overlay page covers everything else; dialogs stay outside, so they still work.
     const covered = !!sheet || (narrow && overlay.length > 0);
-    const cls = ["hy-app", trailing.length ? "hy-has-trailing" : "", narrow ? "hy-narrow" : "", !narrow && this.sidebarHidden ? "hy-sidebar-hidden" : "", tabs ? "hy-has-tabs" : "", this.menuView ? "hy-menu-open" : ""];
+    this.placeMenu();
+    const top = !narrow && this.placement === "top";
+    const cls = ["hy-app", trailing.length ? "hy-has-trailing" : "", narrow ? "hy-narrow" : "", top ? "hy-menu-top" : "", !narrow && !top && this.sidebarHidden ? "hy-sidebar-hidden" : "", tabs ? "hy-has-tabs" : "", this.menuView ? "hy-menu-open" : ""];
     return html`<div class=${cls.filter(Boolean).join(" ")}>
       ${this.progressBar()}
       ${this.palette ? this.paletteDialog() : nothing}
@@ -2884,7 +2941,7 @@ export class HalyardAppElement extends LitElement {
       ${this.presenting
         ? html`<button type="button" class="hy-deck-exit" @click=${() => this.stopPresenting()}>${msg("exitPresentation")}</button>`
         : nothing}
-      ${this.sidebar()}
+      ${top ? this.appBar() : this.sidebar()}
       ${overlay.length ? html`<div class="hy-regions-overlay" ?inert=${!!this.presenting || !!sheet}>${overlay.map(({ r, ctx }) => this.regionPane(r, ctx))}</div>` : nothing}
       <main class="hy-main-area" ?hidden=${narrow && !!this.menuView} ?inert=${covered}>
         ${base && !baseIsTask ? this.screen(base, false) : nothing}

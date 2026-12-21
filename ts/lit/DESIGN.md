@@ -69,7 +69,16 @@ app.server = "/halyard";
   page: it keeps its page and stream while the screen's menu path stays the
   same, shows a failure with a retry button, marks the current entry with
   `aria-current="page"`, and its entry keys work after `g`. The current
-  screen shows next to it. It renders into the light
+  screen shows next to it. A lens may ask, through `LensOptions.placement`,
+  for its menu page to go in a bar at the top of a wide window instead: a
+  `<header>` with the app's name or the lens's head, the menu page, and
+  the app's `footer`. Each screen's menu page decides, so one app can use
+  both. Leading regions then show in a column under the bar while they
+  hold a page; there is no hide or resize control. A page that fails the
+  lens's check goes in the sidebar. A menu that is loading or failed keeps
+  the current placement, and a narrow window keeps its own layout. `host.menuPlacement()` tells the
+  lens which form to draw: `side`, `top` or `narrow`. When the placement
+  changes with focus in the old menu, focus moves to the current screen. It renders into the light
   DOM, so the page's own CSS styles it. `halyard-lit/style.css` is an
   optional default style built on CSS custom properties.
 - The app sets `server`, `renderers` and `token` as properties. `token` is
@@ -287,6 +296,7 @@ where the token goes. The network is untrusted.
 | Bulk actions act on more than the user chose. | Each render drops chosen ids that are no longer on the page, and a submit drops them again, so `subjects` holds only ids the user chose that are on the page when it is sent, at most 500. The server resolves the action for each subject (spec 6.8). Tested. |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame, or a 403, 404 or 410 on the stream, on a reload or when a screen is revealed, replaces the content with the problem. A static page that is on view and not reloaded keeps its content until the next fetch (residual risk). |
+| A menu page moves the menu into the top bar. | The menu page's lens selects one of two layouts the client draws; no server string is written into a class or style. The app's `footer` stays in the bar, never shrinks, and comes after the menu page. A layout change moves focus that was in the old menu to the current screen. The menu is always shown. |
 | A server traps the user in a task. | Every screen above the bottom has a back or close button, and the menu is always shown (spec 10.1, 10.6). |
 | A prop with no custom view is assumed hidden. | The generic view shows every declared prop. |
 | Another site embeds the app to trick clicks (clickjacking). | Browsers ignore `frame-ancestors` in a meta policy, so the example's preview server sends `frame-ancestors 'none'` as a header. Deployments send the whole policy as a header. |
@@ -319,3 +329,4 @@ Reviewed with Jeroen on 2026-12-03.
 | Lenses and decorations? | Supported in the registry. The scaffold does not register them. |
 | Drag and drop? | Native drag and drop for `drop` gestures, with the menu twin for keyboard and touch. |
 | Action `key` hints and a standalone `<halyard-page>`? | Left out of the first build. Action keys added on 2026-12-04 for the Vue port; `<halyard-page>` is still left out. |
+| Menu in a top bar? | Added on 2026-12-21: the menu page's lens chooses the placement, per screen, not an app-wide property. |

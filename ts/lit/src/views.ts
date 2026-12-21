@@ -92,6 +92,7 @@ export function hostFor(ctx: PageContext): Host {
       if (head && ctx.menuHead) ctx.head = head;
       return ctx.menuHead;
     },
+    menuPlacement: () => ctx.menuPlacement,
     files: () => ctx.files,
     asset: (p) => ctx.asset(p),
     dirty: (id, on) => ctx.dirty(id, on),

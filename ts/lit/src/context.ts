@@ -191,6 +191,8 @@ export class PageContext {
   currentEntry: string | null = null;
   /** Whether the app draws a head of the menu above this page (spec 10.6). Only the menu page's context, in the app. */
   menuHead = false;
+  /** Where the app draws this page as the menu page, or null for any other page. See {@link Host.menuPlacement}. */
+  menuPlacement: "side" | "top" | "narrow" | null = null;
   /** What the lens offered, in its last draw, to show in place of the app's name. */
   head: MenuHead | null = null;
   /** The current step of a deck lens. */

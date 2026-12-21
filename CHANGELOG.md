@@ -3,6 +3,9 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Lit: a menu lens may ask for its menu page to go in a bar at the top of a
+  wide window (`LensOptions.placement`, `MenuPlacement`). `Host` gains
+  `menuPlacement()`, so a custom `Host` must add it.
 - Core 6.1.3: a vocabulary action kind may fetch one file under the server
   base, as a download, and save it. Lit: `ActionItem.download(path, name)`.
   Swift: `ActionItem.download(path)`. Go TUI: `ActionItem.Save`.

@@ -409,6 +409,62 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-sidebar .hy-shell-title .x-logo")?.textContent).toBe("Test");
   });
 
+  it("draws a menu page in a top bar when its lens asks for it, per screen (spec 10.6)", async () => {
+    const manifest: Manifest = { halyardManifest: 1, vocabulary: "acme", lenses: { "bar@1": {} } };
+    const asked: (string | null)[] = [];
+    let check = true;
+    server.pages["/_top"] = { ...menuPage([{ label: "List", path: "/list" }, { label: "Other", path: "/other" }]), path: "/_top", lens: "acme.bar@1" };
+    server.pages["/other"] = page("/other", { title: "Other", menu: "/_top", lens: "acme.bar@1" });
+    await mount((a) => {
+      a.footer = () => html`<button class="x-theme">Theme</button>`;
+      a.renderers.vocabulary(manifest).lens(
+        "acme.bar@1",
+        (p) => ({ ok: true, value: p, problems: [] }),
+        (it) => {
+          asked.push(it.host.menuPlacement());
+          return html`<div class="x-bar">${it.host.tree(it.root.children)}</div>`;
+        },
+        { check: () => check, placement: () => "top" },
+      );
+    });
+    // The shell's menu has no such lens: the sidebar, as before.
+    expect(app.querySelector(".hy-sidebar")).not.toBeNull();
+    expect(app.querySelector(".hy-appbar")).toBeNull();
+    entry("Other").click();
+    await settle(app);
+    const bar = app.querySelector<HTMLElement>(".hy-app > header.hy-appbar")!;
+    expect(bar).not.toBeNull();
+    expect(app.querySelector(".hy-app")!.classList.contains("hy-menu-top")).toBe(true);
+    expect(app.querySelector(".hy-sidebar, .hy-sidebar-toggle, .hy-sidebar-resize")).toBeNull();
+    // The name, the menu page, then the app's own controls.
+    expect([...bar.children].map((c) => c.className)).toEqual(["hy-shell-title", "hy-region hy-menu-page", "hy-appbar-end"]);
+    expect(bar.querySelector("nav[data-hy-menu] .x-bar")).not.toBeNull();
+    expect(bar.querySelector(".hy-appbar-end .x-theme")).not.toBeNull();
+    expect(asked).toContain("top");
+    // The same lens on a screen is not the menu page.
+    expect(asked).toContain(null);
+    expect(app.querySelector(".hy-main-area .x-bar")).not.toBeNull();
+    // Ctrl-\ does not hide a bar.
+    app.querySelector(".hy-main-area")!.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    expect(app.querySelector(".hy-app")!.classList.contains("hy-sidebar-hidden")).toBe(false);
+    // Leaving for a screen with the shell's menu brings the sidebar back; focus that was in the bar goes to the screen.
+    const back = menuEntry(app, "List");
+    back.focus();
+    back.click();
+    await settle(app);
+    expect(app.querySelector(".hy-appbar")).toBeNull();
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(false);
+    expect(app.querySelector(".hy-main-area")!.contains(document.activeElement)).toBe(true);
+    // A page the lens cannot draw stays in the sidebar.
+    check = false;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    entry("Other").click();
+    await settle(app);
+    expect(app.querySelector(".hy-appbar")).toBeNull();
+    expect(app.querySelector(".hy-sidebar [data-hy-menu]")).not.toBeNull();
+  });
+
   it("restores a stored sidebar width, clamped, and ignores one that is not a number", async () => {
     localStorage.setItem("halyard.sidebarWidth", "9999");
     await mount();
@@ -2442,6 +2498,31 @@ describe("<halyard-app> shell", () => {
     const tabs = (): string[] => [...app.querySelectorAll(".hy-tabbar .hy-tabbar-item")].map((x) => `${x.textContent!.trim()}${x.getAttribute("aria-current") ? "*" : ""}`);
     const menuTab = (): HTMLButtonElement => app.querySelector<HTMLButtonElement>(".hy-tabbar-menu")!;
     const main = (): HTMLElement => app.querySelector<HTMLElement>(".hy-main-area")!;
+
+    it("keeps the narrow layout for a menu page that asks for the top bar", async () => {
+      const asked: (string | null)[] = [];
+      server.pages["/_menu"] = { ...menuPage(defaultMenu), lens: "acme.bar@1" };
+      await mount((a) =>
+        a.renderers.vocabulary({ halyardManifest: 1, vocabulary: "acme", lenses: { "bar@1": {} } }).lens(
+          "acme.bar@1",
+          (p) => ({ ok: true, value: p, problems: [] }),
+          (it) => {
+            asked.push(it.host.menuPlacement());
+            return html`${it.host.tree(it.root.children)}`;
+          },
+          { placement: () => "top" },
+        ),
+      );
+      expect(app.querySelector(".hy-appbar")).toBeNull();
+      expect(app.querySelector(".hy-app")!.classList.contains("hy-menu-top")).toBe(false);
+      app.querySelector<HTMLButtonElement>(".hy-menu-button, .hy-tabbar-menu")!.click();
+      await settle(app);
+      expect(asked.at(-1)).toBe("narrow");
+      // A wider window draws the bar.
+      await setWidth(false);
+      expect(app.querySelector(".hy-appbar [data-hy-menu]")).not.toBeNull();
+      expect(asked.at(-1)).toBe("top");
+    });
 
     it("shows a tab bar of Home, the main entries, Menu and Search, and no sidebar", async () => {
       server.shell = { ...shell, search: "/find?q={q}" };
