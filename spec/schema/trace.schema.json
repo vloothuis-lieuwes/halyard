@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sourcehaven.nl/halyard/2.0/trace.schema.json",
+  "title": "Halyard exploration recording or portable journey v1",
+  "oneOf": [{"$ref": "#/$defs/recording"}, {"$ref": "#/$defs/journey"}],
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{"required": ["op"]}, {"required": ["action"]}],
+      "properties": {
+        "op": {"enum": ["back", "refresh", "menu", "stream"]},
+        "actor": {"type": "integer", "minimum": 0},
+        "action": {"type": "string", "minLength": 1},
+        "subject": {"type": "string"},
+        "subjects": {"type": "array", "items": {"type": "string"}},
+        "target": {"type": "string"},
+        "field": {"type": "string"},
+        "change": {"type": "string"},
+        "lookup": {"type": "string"},
+        "values": {"type": "object"},
+        "from": {"type": "string"},
+        "result": {"type": "string"},
+        "focus": {"type": "string"},
+        "choice": {"type": "string"},
+        "to": {"type": "string"}
+      }
+    },
+    "recording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "seed", "actors", "caps", "start", "steps"],
+      "properties": {
+        "version": {"const": 1},
+        "seed": {"type": "integer", "minimum": 0, "maximum": 18446744073709551615},
+        "actors": {"type": "integer", "minimum": 1},
+        "start": {"type": "string"},
+        "caps": {"type": "string"},
+        "fresh": {"type": "boolean"},
+        "stream": {"type": "boolean"},
+        "formProblems": {"type": "boolean"},
+        "concurrent": {"type": "boolean"},
+        "steps": {"type": ["array", "null"], "items": {"$ref": "#/$defs/step"}}
+      }
+    },
+    "journey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "seed", "start", "home", "events"],
+      "properties": {
+        "version": {"const": 1},
+        "seed": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,19})$"},
+        "home": {"type": "string"},
+        "start": {"type": "string"},
+        "menu": {"type": "string"},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/interaction"}}
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "before", "after", "stack"],
+      "dependentRequired": {"submit": ["outcome"], "outcome": ["submit"]},
+      "properties": {
+        "step": {"$ref": "#/$defs/step", "required": ["from", "result"]},
+        "before": {"$ref": "halyard.schema.json#/$defs/page"},
+        "after": {"$ref": "halyard.schema.json#/$defs/page"},
+        "submit": {"$ref": "halyard.schema.json#/$defs/submit"},
+        "outcome": {"$ref": "halyard.schema.json#/$defs/outcome"},
+        "stack": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["path"],
+            "properties": {"path": {"type": "string"}, "intent": {"enum": ["task", "drill"]}}
+          }
+        }
+      }
+    }
+  }
+}

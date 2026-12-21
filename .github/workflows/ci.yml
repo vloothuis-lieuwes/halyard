@@ -9,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  journey:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - run: go test -count=1 -run '^TestPortable(Journey|Walk)$' ./cmd/halyard-demo
+        working-directory: go
+        env:
+          HALYARD_JOURNEY_SEED: ${{ github.run_id }}
+          HALYARD_WALK_OUT: ${{ runner.temp }}/walk.json
+          HALYARD_JOURNEY_OUT: ${{ runner.temp }}/journey.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-journey
+          path: |
+            ${{ runner.temp }}/journey.json
+            ${{ runner.temp }}/walk.json
+          if-no-files-found: error
+
   go:
     runs-on: ubuntu-latest
     defaults:
@@ -34,18 +56,27 @@ jobs:
       - run: go test -run 'TestPostCapsWorstCase' ./server
 
   tui:
+    needs: journey
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: go/client/tui
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-journey
+          path: ${{ runner.temp }}
+      - run: |
+          echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
+          echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/client/tui/go.mod
           cache: false
       - run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
+      - run: go test -race ../../../tools/portable_test.go
       - run: go vet ./...
       - run: go test -race ./...
         env:
@@ -58,12 +89,20 @@ jobs:
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   ts:
+    needs: journey
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ts
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-journey
+          path: ${{ runner.temp }}
+      - run: |
+          echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
+          echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
       - name: Generate shared client histories
         run: |
           python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
@@ -78,12 +117,20 @@ jobs:
       - run: npm test
 
   ts-lit:
+    needs: journey
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ts/lit
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-journey
+          path: ${{ runner.temp }}
+      - run: |
+          echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
+          echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -113,6 +160,7 @@ jobs:
           if-no-files-found: error
 
   elixir:
+    needs: journey
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -121,6 +169,13 @@ jobs:
       MIX_ENV: test
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-journey
+          path: ${{ runner.temp }}
+      - run: |
+          echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
+          echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
       - uses: erlef/setup-beam@v1
         with:
           otp-version: "29"
@@ -137,9 +192,17 @@ jobs:
       - run: mix test
 
   swift:
+    needs: journey
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-journey
+          path: ${{ runner.temp }}
+      - run: |
+          echo "HALYARD_JOURNEY=$RUNNER_TEMP/journey.json" >> "$GITHUB_ENV"
+          echo "HALYARD_APP_JOURNEY=$RUNNER_TEMP/walk.json" >> "$GITHUB_ENV"
       - name: Generate shared client histories
         run: |
           python3 "$GITHUB_WORKSPACE/tools/session_histories.py" "$GITHUB_SHA" > "$RUNNER_TEMP/histories.json"
@@ -187,7 +250,7 @@ jobs:
       - name: Run halyard conform against the Elixir plug
         run: |
           (cd elixir && mix run test/conform/server.exs) &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/shell >/dev/null && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:4100/shell >/dev/null && break; sleep 1; done
           cd go && go run ./cmd/halyard conform -fixture -load 1 -strict http://127.0.0.1:4100
 
   scenarios-ts:
@@ -209,7 +272,7 @@ jobs:
         run: |
           (cd go && go build -o "$RUNNER_TEMP/halyard" ./cmd/halyard)
           "$RUNNER_TEMP/halyard" scenarios -addr 127.0.0.1:8790 -quiet 1s &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8790/ >/dev/null && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8790/ >/dev/null && break; sleep 1; done
           cd ts && HALYARD_SCENARIOS=http://127.0.0.1:8790 npx vitest run test/scenarios.test.ts
 
   compare-clients:

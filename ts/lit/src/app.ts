@@ -280,6 +280,7 @@ export class HalyardAppElement extends LitElement {
   private placeHome: string | null = null;
   /** The keys of the screen stack when the views of a narrow window last checked it: a change closes them. */
   private stackSig = "";
+  private currentKey?: string;
   /** The views of the pages regions show, by {@link regionKey}. */
   private readonly regionViews = new Map<string, RegionView>();
   /**
@@ -549,6 +550,7 @@ export class HalyardAppElement extends LitElement {
     this.progress = false;
     this.lastBase = null;
     this.lastTask = null;
+    this.currentKey = undefined;
     this.taskTrigger = null;
     this.closePalette();
     this.shortcuts = false;
@@ -681,6 +683,10 @@ export class HalyardAppElement extends LitElement {
       this.forget(s.ctx);
       this.screens.delete(key);
     }
+    // A task keeps its underlying screen visible and watched. When that
+    // screen becomes current again only a live stream can replace a fetch.
+    const revealed = nav.current?.key !== this.currentKey ? nav.current?.key : undefined;
+    this.currentKey = nav.current?.key;
     const visible = new Set(this.visible());
     nav.stack.forEach((e, i) => {
       const deep = i < nav.stack.length - KEEP_SCREENS && !visible.has(e.key);
@@ -710,7 +716,10 @@ export class HalyardAppElement extends LitElement {
         s.watch = null;
         continue;
       }
-      if (s.watch) continue;
+      if (s.watch) {
+        if (key !== revealed || s.ctx.session.stream === "live") continue;
+        s.watch.abort();
+      }
       s.watch = new AbortController();
       void this.show(s, s.watch.signal);
     }

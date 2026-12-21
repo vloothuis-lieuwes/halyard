@@ -31,6 +31,11 @@ type SubmitGenerator func(*rand.Rand, *h.Page, Step) h.SubmitValues
 
 // Config is reusable. All actors start at Start (default Home).
 type Config struct {
+	// RecordJourney retains the portable transcript in Report.
+	RecordJourney bool
+	// CheckJourney runs once per successful walk, including shrink trials.
+	// Return a stable property name on failure, or an error for harness faults.
+	CheckJourney      func(context.Context, *Journey) (string, error)
 	Clients           []session.Client
 	Home, Start, Menu string
 	Catalog           *manifest.Catalog // nil means baseline
@@ -100,6 +105,7 @@ type Trace struct {
 }
 
 type Report struct {
+	Journey  *Journey `json:",omitempty"`
 	Trace    Trace
 	Coverage Coverage
 	Failure  string // stable property or check name, empty for an invalid trace
@@ -149,11 +155,12 @@ func HTTP(ctx context.Context, base string, caps manifest.Caps, tokens ...string
 }
 
 type actor struct {
-	client session.Client
-	queue  *session.Queue
-	screen *session.Session
-	stack  []h.Screen
-	links  references
+	capture *capture
+	client  session.Client
+	queue   *session.Queue
+	screen  *session.Session
+	stack   []h.Screen
+	links   references
 }
 
 func (a *actor) close() {
@@ -237,9 +244,17 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.report.Coverage.Properties[check.Name] = CheckCounts{}
 		}
 	}
+	if c.RecordJourney || c.CheckJourney != nil {
+		r.report.Journey = &Journey{Version: 1, Seed: fmt.Sprint(t.Seed), Home: c.Home, Start: c.Start, Menu: c.Menu, Events: []Interaction{}}
+	}
 	actors := make([]*actor, len(c.Clients))
 	for i, cl := range c.Clients {
-		a := &actor{client: cl, queue: session.NewQueue(cl, session.QueueOptions{}), stack: []h.Screen{{Path: c.Start}}}
+		a := &actor{client: cl, stack: []h.Screen{{Path: c.Start}}}
+		if r.report.Journey != nil {
+			a.capture = &capture{Client: cl}
+			cl = a.capture
+		}
+		a.queue = session.NewQueue(cl, session.QueueOptions{})
 		actors[i] = a
 		defer a.close()
 		if err := r.load(ctx, a); err != nil {
@@ -353,6 +368,9 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			r.bind(prev, s)
 		}
 		e := Event{Step: s, Before: p, After: a.current(), Outcome: out, Client: a.client}
+		if j := r.report.Journey; j != nil {
+			j.Events = append(j.Events, Interaction{Step: s, Before: p, Submit: a.capture.sent.Swap(nil), Outcome: out, Stack: append([]h.Screen(nil), a.stack...), After: e.After})
+		}
 		r.report.Coverage.record(move, e)
 		if r.Model != nil {
 			r.Model[from][interaction(move)][state(e.After, s.Actor)]++
@@ -389,6 +407,16 @@ func (c Config) walk(ctx context.Context, t Trace, n int, last *Event, hits map[
 			} else {
 				r.stalled++
 			}
+		}
+	}
+	if c.CheckJourney != nil {
+		name, err := c.CheckJourney(ctx, r.report.Journey)
+		if err != nil {
+			return r.report, fmt.Errorf("journey checker: %w", err)
+		}
+		if name != "" {
+			r.report.Failure = "journey/" + name
+			return r.report, fmt.Errorf("journey property %s failed", name)
 		}
 	}
 	return r.report, nil
