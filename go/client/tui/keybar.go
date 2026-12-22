@@ -159,7 +159,7 @@ func (m *model) bindings(pv *pageView) []binding {
 			add(a, r.id(), false)
 		}
 	}
-	for _, a := range pv.res.PageActions() {
+	for _, a := range pv.pageActions() {
 		add(a, pv.page.Subject, true)
 	}
 	return out
@@ -517,7 +517,7 @@ func (m *model) keyHints() []hint {
 	} else {
 		hs = append(hs, acts...)
 	}
-	if len(pv.res.PageActions()) > nPage {
+	if len(pv.pageActions()) > nPage {
 		hs = append(hs, hint{key: "p", label: T("page")})
 	}
 	if pv.hasBulk() && !control.takes["space"] {

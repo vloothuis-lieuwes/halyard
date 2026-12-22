@@ -23,7 +23,7 @@ export function keyActions(ctx: PageContext): [Action, Performance][] {
   }
   out.push(...r.pageActions().map((a): [Action, Performance] => [a, page.subject ? { subject: page.subject } : {}]));
   // A key never runs a vocabulary kind (spec 6.1.4).
-  return out.filter(([a]) => !isTypeName(a.kind));
+  return out.filter(([a]) => !isTypeName(a.kind) && !ctx.formActionHidden(a));
 }
 
 function fieldNames(ctx: PageContext, id: string): string[] {

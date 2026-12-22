@@ -73,6 +73,10 @@ type Renderers struct {
 	MarkContent func(*halyard.Page, string) string
 	// FormPresentation interprets action hints using current draft values.
 	FormPresentation func(halyard.Props, map[string]any) map[string]InputState
+	// FormActionPresentation returns the ids of the form's own actions to
+	// hide for the current draft values. Hiding is advice: the server still
+	// checks every submit.
+	FormActionPresentation func(halyard.Props, map[string]any) map[string]bool
 	// LongtextEditor optionally offers structured editing alongside raw text.
 	LongtextEditor func(format, value string) *FormatEditor
 	manifests      []*manifest.Manifest

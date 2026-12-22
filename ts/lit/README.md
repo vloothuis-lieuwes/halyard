@@ -268,6 +268,32 @@ the client checks additional requirements only on the edited input. Inputs
 with pending changes or errors stay visible until resolved. A visibility
 change alone never submits a value.
 
+A second, optional rule hides the form's own actions while the draft does
+not need them, such as a "Post" button while a comment box is closed.
+Register it under the same kind of key; it returns the ids of the actions
+to hide.
+
+```ts
+renderers.formActionPresentation("example.delivery", (_config, values) =>
+  new Set(values.get("delivery") === "ship" ? [] : ["ship"]));
+```
+
+A hidden action is not drawn, wherever its scope places it. Enter, its key
+and `host.submit` do not run it. Every action shows again after the server
+refuses a value of the form, and when the rule throws. Lit also shows it
+while its submit waits. A renderer that takes form actions from the
+resolver asks `host.formActionHidden(action)`. The Go terminal and the
+Swift client offer the same hook as `FormActionPresentation` and
+`formActionPresentation`. The Go terminal shows every action when the rule
+panics. A Swift rule cannot throw, and a trap in it ends the app.
+
+A vocabulary may also draw a `boolean` input that carries one of its
+decorations, such as a toggle button:
+`renderers.input("boolean", render, { decor: "acme.toggle@1" })`. The
+control sees `value` `"true"` or `"false"` and sets the same strings; the
+draft stays a boolean. A boolean without that decoration, or in a client
+that does not draw the decoration, keeps the core checkbox.
+
 The server must provide a usable complete form and check all submitted
 values. Clients without the extension, or with a failing extension, show
 that complete form. Never use presentation rules for permissions, deletion

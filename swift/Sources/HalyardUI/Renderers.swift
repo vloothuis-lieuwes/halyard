@@ -23,6 +23,9 @@ public struct Renderers {
     /// Page actions that leave a region even for a query-only URL change.
     public var fullPage: ((Action) -> Bool)?
     public var formPresentation: ((Props, [String: JSONValue]) -> [String: InputPresentation]?)?
+    /// The ids of a form's own actions to hide for the draft values. Nil
+    /// leaves every action shown. Advice only: the server checks every submit.
+    public var formActionPresentation: ((Props, [String: JSONValue]) -> Set<String>?)?
     var blocks: [String: (Block, PageContext) -> AnyView?] = [:]
     /// The block types whose view draws the block's controls itself, by name:
     /// whether it does so for a block, which needs props that decode.

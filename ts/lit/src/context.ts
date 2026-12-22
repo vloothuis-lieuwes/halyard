@@ -1,4 +1,4 @@
-import { present, type InputPresentation } from "./presentation.js";
+import { present, type FormAdvice, type InputPresentation } from "./presentation.js";
 import { msg } from "./i18n.js";
 import {
   actionForm,
@@ -312,13 +312,13 @@ export class PageContext {
   }
 
   pageActions(): Action[] {
-    return (this.resolver?.pageActions() ?? []).filter((a) => !this.isAutosave(a));
+    return (this.resolver?.pageActions() ?? []).filter((a) => !this.isAutosave(a) && !this.formActionHidden(a));
   }
   blockActions(id: string): Action[] {
-    return this.resolver?.blockActions(id) ?? [];
+    return (this.resolver?.blockActions(id) ?? []).filter((a) => !this.formActionHidden(a));
   }
   markupActions(id: string): Action[] {
-    return (this.resolver?.markupActions(id) ?? []).filter((a) => !this.isAutosave(a));
+    return (this.resolver?.markupActions(id) ?? []).filter((a) => !this.isAutosave(a) && !this.formActionHidden(a));
   }
 
   /** Whether a is the autosave action of its form, which draws no control wherever its scope places it (spec 6.5.4). */
@@ -431,6 +431,7 @@ export class PageContext {
    * composers, quick add, inline edits and ticks.
    */
   submit(action: Action, perf: Performance): Promise<Outcome | null> {
+    if (this.formActionHidden(action)) return Promise.resolve(null);
     if (!action.confirm) return this.send(action, perf);
     return new Promise((resolve) => {
       this.askConfirm(
@@ -571,7 +572,7 @@ export class PageContext {
     return e;
   }
 
-  private readonly presentation = new Map<string, Map<string, InputPresentation> | null>();
+  private readonly presentation = new Map<string, FormAdvice | null>();
 
   /** Effective presentation of an input. An input named in a refusal must
    * remain reachable even if the local rule disagrees with the server. */
@@ -580,16 +581,36 @@ export class PageContext {
     const r = this.resolver;
     const form = r?.formOf(id);
     if (!r || !form) return;
-    if (!this.presentation.has(form)) {
-      this.presentation.set(form, present(this.renderers.presentations, r, form, this.typed));
-    }
-    const state = this.presentation.get(form)?.get(id);
+    const state = this.advice(form)?.inputs.get(id);
     if (state === "hidden") {
       if (this.formState(form).refused?.has(id)) return;
       // Never hide a pending autosave, an unsent edit or a refused change.
       if (r.autosaveAction(form) && (this.typed.has(id) || this.auto.get(id)?.status === "error")) return;
     }
     return state;
+  }
+
+  /** The presentation advice for form, computed once per draft revision. */
+  private advice(form: string): FormAdvice | null {
+    const r = this.resolver;
+    if (!r) return null;
+    if (!this.presentation.has(form)) {
+      this.presentation.set(form, present(this.renderers.presentations, r, form, this.typed, this.renderers.actionPresentations));
+    }
+    return this.presentation.get(form) ?? null;
+  }
+
+  /**
+   * Whether a local rule hides form action a for the current draft. A hidden
+   * action is not drawn, and Enter and its key do not run it. It shows again
+   * while its form shows a refusal, so the user can correct and resend.
+   */
+  formActionHidden(a: Action): boolean {
+    const form = actionForm(a);
+    if (!this.renderers.actionPresentations.size || !form) return false;
+    const st = this.forms.get(form);
+    if (st?.refused?.size || st?.busy) return false;
+    return this.advice(form)?.actions.has(a.id) ?? false;
   }
 
   /** Records what the user typed in input block id, and marks its form as having unsaved edits. */
@@ -875,6 +896,7 @@ export class PageContext {
     const r = this.resolver;
     const inputs = r?.formInputs(form);
     if (!r || !inputs || actionForm(action) !== form || !r.formActions(form).includes(action)) return;
+    if (this.formActionHidden(action)) return;
     const st = this.formState(form);
     el ??= st.el?.isConnected ? st.el : null;
     if (st.busy) return;

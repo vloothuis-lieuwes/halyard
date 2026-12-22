@@ -1,4 +1,4 @@
-import type { FormPresentation } from "./presentation.js";
+import type { FormActionPresentation, FormPresentation } from "./presentation.js";
 import {
   baseline,
   Catalog,
@@ -145,6 +145,12 @@ export interface InputSuggest {
 export interface InputOptions {
   /** For `longtext`: `markdown` or an app format (`x-...`). Absent: plain `longtext`. */
   format?: string;
+  /**
+   * For `boolean`: the type name of a decoration. The control draws only
+   * boolean inputs that carry this decoration and whose decoration this
+   * client draws (spec 20.3); every other boolean keeps the core checkbox.
+   */
+  decor?: string;
 }
 
 /**
@@ -185,6 +191,8 @@ export interface Host {
   markupActions(id: string): Action[];
   fieldActions(id: string, field: string): Action[];
   pageActions(): Action[];
+  /** Whether a registered form action presentation hides form action a for the current draft. A renderer that draws form actions leaves such an action out. */
+  formActionHidden?(a: Action): boolean;
   /** Group named sections and separate destructive actions in overflow menus. */
   menuItems?(actions: Action[], draw: (action: Action) => View, extra?: View): View;
   /** The kept marks of block id, in mark order, each with its actions (spec 3.1). */
@@ -626,6 +634,20 @@ export class Renderers {
     return this;
   }
 
+  /** @internal Registered form action presentations, by action property. */
+  readonly actionPresentations = new Map<string, FormActionPresentation>();
+
+  /**
+   * Register a local rule that hides form actions while a draft has certain
+   * values, under a namespaced submit action property. Clients without it,
+   * or with a failing rule, draw every action. The server checks every submit.
+   */
+  formActionPresentation(key: string, fn: FormActionPresentation): this {
+    if (!key || this.actionPresentations.has(key)) throw new Error("halyard: expected a unique form action presentation key");
+    this.actionPresentations.set(key, fn);
+    return this;
+  }
+
   /** @internal Registered input controls, by {@link inputKey}. */
   readonly inputs = new Map<string, InputRenderer>();
   /** The registered view functions by kind and name, for {@link Renderers.viewOf}. */
@@ -643,6 +665,8 @@ export class Renderers {
    *   `markdown` or an app format (`x-...`), such as
    *   `input("longtext", render, { format: "markdown" })`;
    * - `date` or `multichoice`. The value form stays (spec 6.5).
+   * - `boolean` with `opts.decor`: only inputs that carry that decoration,
+   *   such as a toggle button. The value stays `true` or `false`.
    *
    * Other core types keep their own controls: it throws for them. A
    * `longtext` with a format that has no control of its own uses the plain
@@ -651,12 +675,20 @@ export class Renderers {
    * control draws it, with {@link InputControl.readonly} set.
    */
   input(type: string, render: InputRenderer, opts: InputOptions = {}): this {
-    this.inputs.set(inputKey(type, opts.format), render);
+    this.inputs.set(inputKey(type, opts.format, opts.decor), render);
     return this;
   }
 
   /** @internal The registered control for an input with props p, if any. */
-  inputFor(p: baseline.InputV1): InputRenderer | undefined {
+  inputFor(p: baseline.InputV1, b?: Block): InputRenderer | undefined {
+    if (p.input === "boolean") {
+      if (!b) return undefined;
+      for (const d of this.controlDecor(b)) {
+        const own = this.inputs.get(`boolean#${d.name}`);
+        if (own) return own;
+      }
+      return undefined;
+    }
     if (p.input === "longtext") {
       const f = p.format;
       if (f === "markdown" || appFormat(f)) {
@@ -996,7 +1028,9 @@ function appFormat(f: string | undefined): f is string {
 const REPLACEABLE: ReadonlySet<string> = new Set(["text", "date", "multichoice"]);
 
 /** The registry key of a control for type and format; throws for a type or format no control may take. */
-function inputKey(type: string, format: string | undefined): string {
+function inputKey(type: string, format: string | undefined, decor?: string): string {
+  if (type === "boolean" && format === undefined && decor) return `boolean#${decor}`;
+  if (decor !== undefined) throw new Error(`halyard: only a boolean control takes a decoration`);
   if (appInputType(type) && format === undefined) return type;
   if (REPLACEABLE.has(type) && format === undefined) return type;
   if (type === "longtext") {

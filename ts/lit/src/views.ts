@@ -61,6 +61,7 @@ export function hostFor(ctx: PageContext): Host {
     markupActions: (id) => ctx.markupActions(id),
     fieldActions: (id, f) => ctx.fieldActions(id, f),
     pageActions: () => ctx.pageActions(),
+    formActionHidden: (a) => ctx.formActionHidden(a),
     menuItems,
     marks: (id) => ctx.marks(id),
     openMarks: (ids) => ctx.openMarks(ids),
