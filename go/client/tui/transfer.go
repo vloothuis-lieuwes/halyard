@@ -43,14 +43,17 @@ type transfer struct {
 }
 
 // leavesBase reports whether path could resolve outside the base: it has a
-// "." or ".." segment, also as %2e, or a backslash, also as %5c (spec 6.1.3).
+// "." or ".." segment or a backslash, also when encoded (spec 6.1.3). Some
+// servers decode %2f to a slash, so it ends a segment too.
 func leavesBase(path string) bool {
-	if strings.Contains(path, `\`) || strings.Contains(strings.ToLower(path), "%5c") {
+	path = strings.ToLower(path)
+	if strings.Contains(path, `\`) || strings.Contains(path, "%5c") {
 		return true
 	}
 	path, _, _ = strings.Cut(path, "?")
+	path = strings.NewReplacer("%2e", ".", "%2f", "/").Replace(path)
 	for s := range strings.SplitSeq(path, "/") {
-		if s = strings.ReplaceAll(strings.ToLower(s), "%2e", "."); s == "." || s == ".." {
+		if s == "." || s == ".." {
 			return true
 		}
 	}
@@ -83,6 +86,14 @@ func (t *transfer) request(ctx context.Context, method, path string, body io.Rea
 		req.Header.Set("Authorization", "Bearer "+t.token)
 	}
 	return req, nil
+}
+
+// do sends req. It refuses redirects to another origin, whatever client the
+// app was given.
+func (t *transfer) do(req *http.Request) (*http.Response, error) {
+	hc := *t.hc
+	hc.CheckRedirect = sameOriginRedirect
+	return hc.Do(req)
 }
 
 func problemOf(res *http.Response) error {
@@ -140,7 +151,7 @@ func (t *transfer) download(ctx context.Context, path, dst string) (int64, error
 	if err != nil {
 		return 0, err
 	}
-	res, err := t.hc.Do(req)
+	res, err := t.do(req)
 	if err != nil {
 		if errors.Is(context.Cause(ctx), errStalled) {
 			err = errStalled

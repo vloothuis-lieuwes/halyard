@@ -56,20 +56,10 @@ func sameOriginRedirect(req *http.Request, via []*http.Request) error {
 		return errors.New("halyard client: too many redirects")
 	}
 	a, b := req.URL, via[0].URL
-	if a.Scheme != b.Scheme || !strings.EqualFold(a.Hostname(), b.Hostname()) || port(a) != port(b) {
+	if a.Scheme != b.Scheme || !strings.EqualFold(a.Host, b.Host) {
 		return errors.New("halyard client: redirect to another origin refused")
 	}
 	return nil
-}
-
-func port(u *url.URL) string {
-	if p := u.Port(); p != "" {
-		return p
-	}
-	if u.Scheme == "https" {
-		return "443"
-	}
-	return "80"
 }
 
 // SetLang sets the language sent as Accept-Language, so a server without

@@ -365,8 +365,7 @@ func (im *Images) draw(d *drawing) {
 }
 
 // image fetches the image at path with the user's credentials. The path
-// follows the rules of a download (see at). Redirects to another origin are
-// refused here, whatever client the app was given.
+// follows the rules of a download (see at).
 func (t *transfer) image(ctx context.Context, path string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, imageTimeout)
 	defer cancel()
@@ -375,9 +374,7 @@ func (t *transfer) image(ctx context.Context, path string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "image/svg+xml, image/png, image/jpeg, image/gif")
-	hc := *t.hc
-	hc.CheckRedirect = sameOriginRedirect
-	res, err := hc.Do(req)
+	res, err := t.do(req)
 	if err != nil {
 		return nil, err
 	}

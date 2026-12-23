@@ -53,14 +53,13 @@ public func validPath(_ p: String) -> Bool {
 }
 
 /// Whether path could resolve outside the server base: it has a `.` or `..`
-/// segment, also as `%2e`, or a backslash, also as `%5c` (spec 6.1.3).
+/// segment or a backslash, also when encoded (spec 6.1.3). Some servers
+/// decode `%2f` to a slash, so it ends a segment too.
 func leavesBase(_ path: String) -> Bool {
     let p = path.lowercased()
     if p.contains("\\") || p.contains("%5c") { return true }
-    return p.prefix { $0 != "?" }.split(separator: "/").contains {
-        let s = $0.replacingOccurrences(of: "%2e", with: ".")
-        return s == "." || s == ".."
-    }
+    let decoded = p.prefix { $0 != "?" }.replacingOccurrences(of: "%2e", with: ".").replacingOccurrences(of: "%2f", with: "/")
+    return decoded.split(separator: "/").contains { $0 == "." || $0 == ".." }
 }
 
 /// The stack after navigation n (spec 10.1). home is the shell's home path.
