@@ -42,10 +42,25 @@ type transfer struct {
 	token string
 }
 
+// leavesBase reports whether path could resolve outside the base: it has a
+// "." or ".." segment, also as %2e, or a backslash, also as %5c (spec 6.1.3).
+func leavesBase(path string) bool {
+	if strings.Contains(path, `\`) || strings.Contains(strings.ToLower(path), "%5c") {
+		return true
+	}
+	path, _, _ = strings.Cut(path, "?")
+	for s := range strings.SplitSeq(path, "/") {
+		if s = strings.ReplaceAll(strings.ToLower(s), "%2e", "."); s == "." || s == ".." {
+			return true
+		}
+	}
+	return false
+}
+
 // at returns the URL of path under the base. The path must pass the core
-// path rules, and the URL stays on the base's origin.
+// path rules and stay under the base.
 func (t *transfer) at(path string) (string, error) {
-	if !halyard.ValidPath(path) || strings.Contains(path, "#") {
+	if !halyard.ValidPath(path) || strings.Contains(path, "#") || leavesBase(path) {
 		return "", errBadPath
 	}
 	u, err := url.Parse(strings.TrimSuffix(t.base.String(), "/") + path)

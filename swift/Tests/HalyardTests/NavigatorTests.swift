@@ -359,6 +359,8 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
 @Test func linksLeadOnlyToPagesOrConfirmedSites() {
     #expect(linkTarget(URL(string: "/s/x/items/1")!) == .page("/s/x/items/1"))
     #expect(linkTarget(URL(string: "https://example.com/a")!) == .external(URL(string: "https://example.com/a")!))
+    #expect(linkTarget(URL(string: "https://trusted.example@evil.example/")!) == nil)
+    #expect(linkTarget(URL(string: "https://trusted.example:443@evil.example/")!) == nil)
     #expect(linkTarget(URL(string: "javascript:alert(1)")!) == nil)
     #expect(linkTarget(URL(string: "file:///etc/passwd")!) == nil)
     #expect(linkTarget(URL(string: "//evil.example/x")!) == nil)

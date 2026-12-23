@@ -9,6 +9,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Core 6.1.3: a vocabulary action kind may fetch one file under the server
   base, as a download, and save it. Lit: `ActionItem.download(path, name)`.
   Swift: `ActionItem.download(path)`. Go TUI: `ActionItem.Save`.
+- Core 6.1.3: a client refuses a download or image path with a dot segment
+  or a backslash, also when encoded. Go TUI and Swift now do; Lit did.
+- Go client: `client.New` refuses redirects to another origin unless the
+  given `http.Client` sets `CheckRedirect`.
+- Swift: a web link with a user name or password in its address is not
+  offered.
 - Core 6.5.4: a stored autosave change shows nothing. A client shows
   "saving" only after about 2 seconds, and shows a failure as before.
   Lit: `SAVED_MS` becomes `SLOW_SAVE_MS`, the state `saved` is gone, and

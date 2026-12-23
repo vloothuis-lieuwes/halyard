@@ -604,8 +604,10 @@ the kind's code:
 - for a field action, the field key;
 - a way to fetch one file: a GET of a path under the server base with
   the user's credentials, as the client fetches any download (section
-  15). The client refuses a path that breaks the path rules of 10.1. The
-  kind saves the answer as a file and never opens it as a page, in a
+  15). The client refuses a path that breaks the path rules of 10.1, has
+  a `.` or `..` segment (also as `%2e`) before its query, or holds a
+  backslash (also as `%5c`), as such a path can resolve outside the base.
+  The same holds for the path of an image it fetches. The kind saves the answer as a file and never opens it as a page, in a
   browser window or in a web view. A client without downloads fails the
   fetch.
 

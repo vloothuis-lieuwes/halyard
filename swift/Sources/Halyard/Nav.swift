@@ -52,6 +52,17 @@ public func validPath(_ p: String) -> Bool {
     p.hasPrefix("/") && !p.hasPrefix("//") && !p.hasPrefix("/\\") && !p.utf8.contains { $0 < 0x20 || $0 == 0x7f }
 }
 
+/// Whether path could resolve outside the server base: it has a `.` or `..`
+/// segment, also as `%2e`, or a backslash, also as `%5c` (spec 6.1.3).
+func leavesBase(_ path: String) -> Bool {
+    let p = path.lowercased()
+    if p.contains("\\") || p.contains("%5c") { return true }
+    return p.prefix { $0 != "?" }.split(separator: "/").contains {
+        let s = $0.replacingOccurrences(of: "%2e", with: ".")
+        return s == "." || s == ".."
+    }
+}
+
 /// The stack after navigation n (spec 10.1). home is the shell's home path.
 /// A navigation with a path the client may not follow leaves the stack as it is.
 public func navigate(_ stack: [Screen], _ n: Nav, home: String) -> [Screen] {

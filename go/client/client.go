@@ -33,6 +33,8 @@ type Client struct {
 }
 
 // New returns a client for base. token, when set, is sent as a bearer token.
+// An httpClient without CheckRedirect, or nil, refuses redirects to another
+// origin, so the token never goes to another host.
 func New(base string, httpClient *http.Client, token string) (*Client, error) {
 	if base == "" {
 		return nil, errors.New("halyard client: empty base URL")
@@ -40,7 +42,34 @@ func New(base string, httpClient *http.Client, token string) (*Client, error) {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
+	if httpClient.CheckRedirect == nil {
+		hc := *httpClient
+		hc.CheckRedirect = sameOriginRedirect
+		httpClient = &hc
+	}
 	return &Client{base: strings.TrimRight(base, "/"), http: httpClient, token: token}, nil
+}
+
+// sameOriginRedirect refuses a redirect to another origin.
+func sameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("halyard client: too many redirects")
+	}
+	a, b := req.URL, via[0].URL
+	if a.Scheme != b.Scheme || !strings.EqualFold(a.Hostname(), b.Hostname()) || port(a) != port(b) {
+		return errors.New("halyard client: redirect to another origin refused")
+	}
+	return nil
+}
+
+func port(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // SetLang sets the language sent as Accept-Language, so a server without
