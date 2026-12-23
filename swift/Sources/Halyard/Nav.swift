@@ -47,16 +47,20 @@ public func needsInput(_ o: Outcome) -> String? {
 }
 
 /// Whether a client may follow path p: it starts with `/`, not with `//` or
-/// `/\`, and holds no ASCII control character (spec 10.1).
+/// `/\`, and holds no ASCII control character (spec 10.1). It compares bytes:
+/// a slash and a combining mark are one Character.
 public func validPath(_ p: String) -> Bool {
-    p.hasPrefix("/") && !p.hasPrefix("//") && !p.hasPrefix("/\\") && !p.utf8.contains { $0 < 0x20 || $0 == 0x7f }
+    let b = p.utf8
+    return b.starts(with: "/".utf8) && !b.starts(with: "//".utf8) && !b.starts(with: "/\\".utf8)
+        && !b.contains { $0 < 0x20 || $0 == 0x7f }
 }
 
 /// Whether path could resolve outside the server base: it has a `.` or `..`
 /// segment or a backslash, also when encoded (spec 6.1.3). Some servers
 /// decode `%2f` to a slash, so it ends a segment too.
 func leavesBase(_ path: String) -> Bool {
-    let p = path.lowercased()
+    // Only ASCII matters. Without the rest, no combining mark hides a slash.
+    let p = String(decoding: path.utf8.map { $0 < 0x80 ? $0 : UInt8(ascii: "x") }, as: UTF8.self).lowercased()
     if p.contains("\\") || p.contains("%5c") { return true }
     let decoded = p.prefix { $0 != "?" }.replacingOccurrences(of: "%2e", with: ".").replacingOccurrences(of: "%2f", with: "/")
     return decoded.split(separator: "/").contains { $0 == "." || $0 == ".." }
