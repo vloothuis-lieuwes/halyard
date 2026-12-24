@@ -72,6 +72,8 @@ func (m *model) syncFields(pv *pageView) {
 			fd.structured = fd.in.Type == "longtext" && !fd.in.Readonly && m.r.LongtextEditor(fd.in.Format, fd.in.Value) != nil
 		}
 	}
+	// An update may keep an action's id but take it out of its form.
+	pv.hiddenActions = nil
 	for _, mk := range pv.snap.Page.Markup {
 		if mk.Kind == baseline.TypeFormV1 {
 			pv.present(mk.ID)

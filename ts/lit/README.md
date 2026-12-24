@@ -281,10 +281,12 @@ renderers.formActionPresentation("example.delivery", (_config, values) =>
 A hidden action is not drawn, wherever its scope places it. Enter, its key
 and `host.submit` do not run it. Every action shows again after the server
 refuses a value of the form, and when the rule throws. Lit also shows it
-while its submit waits. A renderer that takes form actions from the
+while its submit waits, and the Go terminal while an input has an error.
+The rule does not apply to an autosave form. A renderer that takes form actions from the
 resolver asks `host.formActionHidden(action)`. The Go terminal and the
 Swift client offer the same hook as `FormActionPresentation` and
-`formActionPresentation`. The Go terminal shows every action when the rule
+`formActionPresentation`. A Go lens that draws form actions itself gets no
+such check, but a hidden action does not run. The Go terminal shows every action when the rule
 panics. A Swift rule cannot throw, and a trap in it ends the app.
 
 A vocabulary may also draw a `boolean` input that carries one of its

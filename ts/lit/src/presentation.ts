@@ -74,7 +74,8 @@ export function present(
   }
   let foundActions = false;
   let failed = false;
-  for (const action of actions) {
+  // An autosave form shows all its actions, as in the other clients.
+  for (const action of resolver.autosaveAction(form) ? [] : actions) {
     for (const [key, fn] of actionRules) {
       if (!action.props || !Object.hasOwn(action.props, key)) continue;
       try {

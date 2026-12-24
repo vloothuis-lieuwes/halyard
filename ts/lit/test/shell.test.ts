@@ -1537,6 +1537,38 @@ describe("<halyard-app> shell", () => {
     expect(keyActions(ctx)).toHaveLength(1);
   });
 
+  it("does not offer a hidden form action when leaving", async () => {
+    composerForm();
+    server.pages["/c"]!.actions![0]!.props!["halyard.saveBeforeLeave"] = true;
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    await mount((a) => (a.renderers = composer()));
+    const toggle = () => app.querySelector<HTMLButtonElement>("button.x-toggle")!;
+    const leave = async () => { entry("Other").click(); await settle(app); };
+    toggle().click();
+    await settle(app);
+    type(field("text"), "Draft");
+    await leave();
+    const buttons = [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-leave button")];
+    expect(buttons.map((b) => b.textContent)).toContain("Post");
+    buttons.find((b) => b.textContent === "Cancel")!.click();
+    await settle(app);
+    toggle().click();
+    await settle(app);
+    await leave();
+    expect(app.querySelector("dialog.hy-leave")).toBeNull();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(server.submits).toEqual([]);
+  });
+
+  it("does not hide the actions of an autosave form", async () => {
+    server.pages["/c"] = page("/c", form("Edit", [{ label: "Name", props: { name: "n" } }],
+      [{ id: "update", label: "Save", commit: "change", touches: ["n"] }, { id: "publish", label: "Publish", props: { "example.all": true } }]));
+    history.replaceState(null, "", "/c");
+    await mount((a) => (a.renderers = new Renderers().formActionPresentation("example.all", () => new Set(["publish"]))));
+    expect(formButton(app, "Publish")).toBeTruthy();
+  });
+
   it("shows a form action again after the server refuses a value", async () => {
     composerForm();
     server.answer = async () => ({ outcome: "refused", refused: [{ code: "invalid", path: "/values/text" }] });

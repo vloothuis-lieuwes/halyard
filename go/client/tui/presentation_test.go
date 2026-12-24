@@ -3,6 +3,7 @@ package tui
 import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"slices"
 	"strings"
@@ -129,5 +130,35 @@ func TestFormActionPresentationPanicHidesNothing(t *testing.T) {
 	r.FormActionPresentation = func(halyard.Props, map[string]any) map[string]bool { panic("bad") }
 	if got := r.hiddenFormActions(nil, nil); got != nil {
 		t.Fatal(got)
+	}
+}
+
+func TestHiddenActionShowsAfterLeavingItsForm(t *testing.T) {
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/test", Title: "Test", Position: "1",
+		Blocks:  []halyard.Block{inputBlock("a", "Open", halyard.Props{"name": "open", "input": "boolean"})},
+		Markup:  []halyard.Markup{{ID: "form", Kind: baseline.TypeFormV1, Label: "Form", Start: "a", End: "a"}},
+		Actions: []halyard.Action{{ID: "post", Label: "Post", Kind: halyard.KindSubmit, Form: "form", Scope: halyard.Scope{Level: halyard.LevelPage}, Props: halyard.Props{"test.open": true}}}}
+	h := newHarness(t, p, nil)
+	h.m.r.FormActionPresentation = func(halyard.Props, map[string]any) map[string]bool {
+		return map[string]bool{"post": true}
+	}
+	h.untilStatic()
+	pv := h.m.top()
+	post := &pv.snap.Page.Actions[0]
+	if !pv.actionHidden(post) {
+		t.Fatal("post is offered")
+	}
+	page := *pv.snap.Page
+	page.Actions = slices.Clone(page.Actions)
+	page.Actions[0].Form = ""
+	post = &page.Actions[0]
+	res, err := action.NewResolver(&page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pv.snap.Page, pv.page, pv.res, pv.raw = &page, &page, res, res
+	h.m.syncFields(pv)
+	if pv.actionHidden(post) {
+		t.Fatal("post stays hidden outside its form")
 	}
 }
