@@ -943,7 +943,7 @@ export class HalyardAppElement extends LitElement {
     if (only) {
       const { ctx, form } = only;
       const candidates = ctx.resolver?.formActions(form).filter((a) =>
-        a.kind === "submit" && a.commit !== "change" && a.weight !== "danger" && a.props?.["halyard.saveBeforeLeave"] === true);
+        a.kind === "submit" && a.commit !== "change" && a.weight !== "danger" && a.props?.["halyard.saveBeforeLeave"] === true && !ctx.formActionHidden(a));
       const action = candidates?.length === 1 ? candidates[0] : undefined;
       if (action) {
         const nav = this.nav;

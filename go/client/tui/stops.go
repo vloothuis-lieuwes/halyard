@@ -17,7 +17,7 @@ import (
 func (pv *pageView) isStop(r row) bool {
 	switch {
 	case r.action != nil:
-		return true
+		return !pv.actionHidden(r.action)
 	case r.link != nil:
 		return r.ctl != nil
 	case r.block != nil:
@@ -152,7 +152,7 @@ func (pv *pageView) enterLabel() string {
 	case ok && pv.soleAction(r) != nil:
 		return Line(clip(pv.soleAction(r).Label, 40))
 	}
-	for _, a := range pv.res.PageActions() {
+	for _, a := range pv.pageActions() {
 		if a.Key == "enter" {
 			return Line(clip(a.Label, 40))
 		}

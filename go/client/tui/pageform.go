@@ -72,6 +72,8 @@ func (m *model) syncFields(pv *pageView) {
 			fd.structured = fd.in.Type == "longtext" && !fd.in.Readonly && m.r.LongtextEditor(fd.in.Format, fd.in.Value) != nil
 		}
 	}
+	// An update may keep an action's id but take it out of its form.
+	pv.hiddenActions = nil
 	for _, mk := range pv.snap.Page.Markup {
 		if mk.Kind == baseline.TypeFormV1 {
 			pv.present(mk.ID)
@@ -177,7 +179,10 @@ func (pv *pageView) formActions(form string) []*halyard.Action {
 // sole action of weight main, else its sole action, wherever it is drawn
 // (spec 6.5).
 func (pv *pageView) enterAction(form string) *halyard.Action {
-	return pv.res.EnterAction(form)
+	if a := pv.res.EnterAction(form); !pv.actionHidden(a) {
+		return a
+	}
+	return nil
 }
 
 // editInput opens a box over the form of input block id, at that input.
@@ -235,6 +240,9 @@ func (m *model) pageForm(pv *pageView, fid string, at int) *form {
 // form's inputs, then opens the query (spec 6.5.1) or sends the submit
 // (spec 6.5). An input whose value breaks a hint opens the box there.
 func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd {
+	if pv.actionHidden(a) {
+		return nil
+	}
 	raw := rawAction(pv, a)
 	fields := pv.visibleFields(form)
 	typed := map[string]any{}
