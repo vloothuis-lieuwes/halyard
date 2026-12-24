@@ -328,9 +328,10 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
         return try await json(Answer.self, r).id
     }
 
-    /// Fetches path, which must pass the path rules of spec 10.1, relative to the base.
+    /// Fetches path relative to the base. It must pass the path rules of
+    /// spec 10.1 and stay under the base (6.1.3).
     public func download(_ path: String) async throws -> (data: Data, name: String?) {
-        guard validPath(path), !path.contains("#"), let url = URL(string: base + path) else {
+        guard validPath(path), !path.utf8.contains(UInt8(ascii: "#")), !leavesBase(path), let url = URL(string: base + path) else {
             throw URLError(.badURL)
         }
         var r = URLRequest(url: url)

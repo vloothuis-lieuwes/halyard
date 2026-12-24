@@ -36,11 +36,12 @@ export function fileTransport(
 /**
  * Returns the URL of a download path on root, or null when the path is not
  * one the client may follow or the URL would leave root: browsers resolve
- * `.` and `..` segments, also as `%2e`, so such a path is refused.
+ * `.` and `..` segments, also as `%2e`, so such a path is refused. Some
+ * servers decode `%2f` to a slash, so it ends a segment too.
  */
 export function downloadURL(root: string, path: string): string | null {
   if (!validPath(path) || /\\|%5c/i.test(path)) return null;
-  const segments = path.split("?")[0]!.split("/");
+  const segments = path.split("?")[0]!.split(/\/|%2f/i);
   if (segments.some((s) => /^(\.|%2e){1,2}$/i.test(s))) return null;
   let u: URL;
   let base: URL;

@@ -312,7 +312,7 @@ describe("downloads", () => {
   it("stay on the base", () => {
     const root = "https://h.test/halyard";
     expect(downloadURL(root, "/files/a")).toBe("https://h.test/halyard/files/a");
-    for (const p of ["/../x", "/%2e%2e/x", "/a/%2E/b", "/a/./b", "/a\\b", "/a%5cb", "//evil.test/x", "x", "/a\u0000"]) expect(downloadURL(root, p), p).toBeNull();
+    for (const p of ["/../x", "/%2e%2e/x", "/a/%2E/b", "/a/./b", "/a\\b", "/a%5cb", "/..%2f..%2Fx", "/a%2f%2e%2e/x", "//evil.test/x", "x", "/a\u0000"]) expect(downloadURL(root, p), p).toBeNull();
     expect(downloadURL("https://H.TEST/halyard", "/f")).toBe("https://h.test/halyard/f");
   });
 

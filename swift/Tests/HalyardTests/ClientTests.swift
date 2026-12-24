@@ -240,6 +240,16 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     let client = try HalyardClient(base: URL(string: "http://127.0.0.1:1/")!)
     await #expect(throws: URLError.self) { try await client.download("//evil.example/x") }
     await #expect(throws: URLError.self) { try await client.download("https://evil.example/x") }
+    for path in ["/../x", "/a/../../x", "/./x", "/%2e%2E/x", "/a/.%2e", "/..\\x", "/a%5C..%5cx", "/..%2f..%2Fx", "/a%2F%2e%2e/x",
+        "/../\u{301}x", "/..%2f\u{301}x", "/..\\\u{301}x"] {
+        #expect(leavesBase(path), "\(path)")
+        await #expect(throws: URLError.self) { try await client.download(path) }
+    }
+    let marked = ["//\u{301}evil.example", "/\\\u{301}evil.example"]
+    for path in marked { #expect(!validPath(path)) }
+    let plain = "/\u{301}x/é"
+    #expect(validPath(plain) && !leavesBase(plain))
+    #expect(!leavesBase("/a%2Fb/a..b/.c/...?q=/../x"))
 }
 
 @Test func postsCapsWhenTheServerDoesNotKnowTheToken() async throws {

@@ -969,14 +969,15 @@ enum LinkTarget: Equatable {
 }
 
 /// A relative path that passes spec 10.1 is a page; an http(s) URL is
-/// external. Anything else, such as `javascript:` or `file:`, leads nowhere.
+/// external, unless it has a user name or password, which can pass for the
+/// host. Anything else, such as `javascript:` or `file:`, leads nowhere.
 func linkTarget(_ url: URL) -> LinkTarget? {
     switch url.scheme?.lowercased() {
     case nil:
         let path = url.relativeString
         return validPath(path) && !path.contains("#") ? .page(path) : nil
     case "http", "https":
-        return url.host?.isEmpty == false ? .external(url) : nil
+        return url.host?.isEmpty == false && url.user == nil && url.password == nil ? .external(url) : nil
     default:
         return nil
     }
